@@ -157,18 +157,24 @@
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/about')}
-				onclick={onMobileClose}>{m.legal_about()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_about()}
+			</a>
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/legal/imprint')}
-				onclick={onMobileClose}>{m.legal_imprint()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_imprint()}
+			</a>
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/legal/privacy')}
-				onclick={onMobileClose}>{m.legal_privacy()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_privacy()}
+			</a>
 			<!-- the header's GitHub button only exists from md up, so the drawer
 			     carries the open-source link on phones -->
 			<a
@@ -176,8 +182,10 @@
 				href="https://github.com/open-meteo/drizz.li"
 				target="_blank"
 				rel="noopener noreferrer"
-				onclick={onMobileClose}>GitHub</a
+				onclick={onMobileClose}
 			>
+				GitHub
+			</a>
 		</nav>
 	{/if}
 	<!-- Collapse toggle (desktop sidebar only; the mobile drawer omits onToggle) -->

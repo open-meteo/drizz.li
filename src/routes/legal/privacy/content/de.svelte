@@ -26,10 +26,10 @@
 		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Wie bei jeder
 		Webanfrage werden dabei Ihre IP-Adresse und der gewünschte Ort bzw. Suchbegriff an Open-Meteo
 		übertragen. Wir erhalten und speichern davon nichts. Siehe
-		<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener"
-			>Nutzungs- und Datenschutzhinweise von Open-Meteo</a
-		>. Rechtsgrundlage: unser berechtigtes Interesse an der Auslieferung der angeforderten Inhalte
-		(Art. 6 Abs. 1 lit. f DSGVO).
+		<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">
+			Nutzungs- und Datenschutzhinweise von Open-Meteo
+		</a>. Rechtsgrundlage: unser berechtigtes Interesse an der Auslieferung der angeforderten
+		Inhalte (Art. 6 Abs. 1 lit. f DSGVO).
 	</p>
 	<h3>Hosting</h3>
 	<p>

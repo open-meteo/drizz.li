@@ -2013,9 +2013,9 @@
 						class="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
 						style:background-color={s.color}
 					></span>
-					<span class="text-muted-foreground"
-						>{width > 0 && width < 520 ? (s.shortName ?? s.name) : s.name}</span
-					>
+					<span class="text-muted-foreground">
+						{width > 0 && width < 520 ? (s.shortName ?? s.name) : s.name}
+					</span>
 				</button>
 			{/each}
 		</div>
@@ -2031,14 +2031,18 @@
 				class="font-medium underline-offset-2 hover:text-foreground hover:underline"
 				href="https://open-meteo.com"
 				target="_blank"
-				rel="noopener noreferrer">Open-Meteo</a
-			>, {m.chart_credit_viz()}
+				rel="noopener noreferrer"
+			>
+				Open-Meteo
+			</a>, {m.chart_credit_viz()}
 			<a
 				class="font-medium underline-offset-2 hover:text-foreground hover:underline"
 				href="https://drizz.li"
 				target="_blank"
-				rel="noopener noreferrer">Drizz.li</a
+				rel="noopener noreferrer"
 			>
+				Drizz.li
+			</a>
 		</div>
 	{/if}
 </div>

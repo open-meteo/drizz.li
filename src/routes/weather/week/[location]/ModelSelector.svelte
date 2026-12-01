@@ -101,8 +101,9 @@
 							{:else if mo.value === 'best_match'}
 								<span
 									class="text-[11px] text-muted-foreground group-data-[highlighted]/model-option:text-accent-foreground"
-									>{m.model_automatic_selection()}</span
 								>
+									{m.model_automatic_selection()}
+								</span>
 							{/if}
 						</div>
 					</Select.Item>
