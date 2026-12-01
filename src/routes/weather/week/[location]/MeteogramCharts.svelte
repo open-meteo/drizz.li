@@ -256,9 +256,9 @@
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
 			<span class="hidden text-xs text-muted-foreground md:inline">
 				{m.meteograms_zoom_hint()}
-				<kbd class="rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px]"
-					>Ctrl</kbd
-				>
+				<kbd class="rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px]">
+					Ctrl
+				</kbd>
 				{m.meteograms_zoom_hint_end()}
 			</span>
 			<div
@@ -360,8 +360,10 @@
 			{m.meteograms_none_before()}
 			<button
 				class="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline"
-				onclick={() => (customizerOpen = true)}>{m.meteograms_none_action()}</button
-			>.
+				onclick={() => (customizerOpen = true)}
+			>
+				{m.meteograms_none_action()}
+			</button>.
 		</div>
 	{:else}
 		<!-- one full-bleed card until lg / contained card on lg+, graphs stacked

@@ -287,9 +287,9 @@
 				{#snippet controls()}
 					<div class="flex items-center gap-2">
 						<Switch id="show_legend" name="Show legend" bind:checked={showLegend} />
-						<Label for="show_legend" class="cursor-pointer text-base leading-none"
-							>{m.legend_show()}</Label
-						>
+						<Label for="show_legend" class="cursor-pointer text-base leading-none">
+							{m.legend_show()}
+						</Label>
 					</div>
 				{/snippet}
 			</ChartToolbar>

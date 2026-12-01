@@ -392,8 +392,9 @@
 									<span class="dow-mid"></span>
 									<span
 										class="date-inline text-right font-medium tabular-nums text-muted-foreground"
-										>{formatZoned(time, daily.timezone, 'd')}</span
 									>
+										{formatZoned(time, daily.timezone, 'd')}
+									</span>
 									<span class="dow-spacer"></span>
 								</span>
 
@@ -473,11 +474,13 @@
 											<svg class="fill-sky-500" width="16" height="16">
 												<use xlink:href="/images/weather-icons/wi-raindrop.svg#Layer_1"></use>
 											</svg>
-											<span class="whitespace-nowrap"
-												>{Number(precipSum ?? 0).toFixed(precipSum >= 10 ? 0 : 1)}<span
-													class="detail-unit">{getPrecipUnit(units)}</span
-												></span
-											>
+											<span class="whitespace-nowrap">
+												{Number(precipSum ?? 0).toFixed(precipSum >= 10 ? 0 : 1)}<span
+													class="detail-unit"
+												>
+													{getPrecipUnit(units)}
+												</span>
+											</span>
 										</span>
 										<span class="inline-flex items-center gap-1 {lowWind ? 'opacity-40' : ''}">
 											{#if windDir != null && !isNaN(windDir)}
@@ -500,11 +503,11 @@
 											{/if}
 											<!-- "21 (44)": parenthesised gusts, the yr.no / METAR convention —
 										     a hyphen here read as a range instead -->
-											<span class="whitespace-nowrap"
-												>{windMax?.toFixed(0) ?? '-'}<span class="hidden opacity-70 md:inline"
-													>&nbsp;({gustMax?.toFixed(0) ?? '-'})</span
-												><span class="detail-unit">{getWindUnit(units)}</span></span
-											>
+											<span class="whitespace-nowrap">
+												{windMax?.toFixed(0) ?? '-'}<span class="hidden opacity-70 md:inline">
+													&nbsp;({gustMax?.toFixed(0) ?? '-'})
+												</span><span class="detail-unit">{getWindUnit(units)}</span>
+											</span>
 										</span>
 									</div>
 								</div>

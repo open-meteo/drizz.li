@@ -211,9 +211,9 @@
 							: 'border-border'}"
 					>
 						<div class="mb-2 flex items-center justify-between">
-							<span class="text-[11px] font-bold tracking-wider text-primary uppercase"
-								>{m.customizer_chart_n({ number: i + 1 })}</span
-							>
+							<span class="text-[11px] font-bold tracking-wider text-primary uppercase">
+								{m.customizer_chart_n({ number: i + 1 })}
+							</span>
 							<button
 								class="cursor-pointer rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
 								onclick={() => deletePanel(panel.id)}
@@ -273,9 +273,9 @@
 								{/if}
 							{/each}
 							{#if panel.variables.length === 0}
-								<span class="self-center text-xs text-muted-foreground italic"
-									>{m.customizer_drop_here()}</span
-								>
+								<span class="self-center text-xs text-muted-foreground italic">
+									{m.customizer_drop_here()}
+								</span>
 							{/if}
 						</div>
 					</div>
@@ -320,9 +320,9 @@
 							</div>
 						{/each}
 						{#if availableVars.length === 0}
-							<span class="self-center text-xs text-muted-foreground italic"
-								>{m.customizer_all_in_use()}</span
-							>
+							<span class="self-center text-xs text-muted-foreground italic">
+								{m.customizer_all_in_use()}
+							</span>
 						{/if}
 					</div>
 				</div>
