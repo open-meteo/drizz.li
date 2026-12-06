@@ -819,6 +819,7 @@
 		   so content never shows through it — even while the cells are still
 		   large and the collapse has barely started */
 		--chrome: clamp(0, calc(var(--strip-p) * 6 + var(--stuck)), 1);
+		--bar-bg: color-mix(in oklab, var(--color-background) calc(var(--chrome) * 100%), transparent);
 
 		/* The sticky box keeps a CONSTANT height — only its contents shrink.
 		   The collapse therefore never resizes the document (the large table
@@ -833,6 +834,22 @@
 		transform: translateZ(0);
 	}
 
+	/* Touch scrolling stops on fractional offsets, and at some of them the stuck
+	   strip is rounded one device pixel below the topbar, leaving a hairline
+	   the table shows through. This sliver of bar background straddles the top
+	   edge (1px above it, 1px into the row's padding) so that pixel row is
+	   always covered; the part above the edge is clipped by the scrollport. It
+	   has to overlap rather than abut: two rectangles meeting on a fractional
+	   pixel are antialiased separately and still leak. */
+	.daystrip::before {
+		content: '';
+		position: absolute;
+		inset: -1px 0 auto;
+		z-index: -1;
+		height: 2px;
+		background: var(--bar-bg);
+	}
+
 	/* The visible bar: hugs the (shrinking) content and carries the chrome.
 	   No backdrop-filter blur or animated box-shadow — both are very expensive
 	   to repaint every scroll frame on mobile. */
@@ -840,11 +857,7 @@
 		pointer-events: auto;
 		gap: var(--gap);
 		padding-block: var(--pad);
-		background: color-mix(
-			in oklab,
-			var(--color-background) calc(var(--chrome) * 100%),
-			transparent
-		);
+		background: var(--bar-bg);
 		border-bottom: 1px solid
 			color-mix(in oklab, var(--color-border) calc(var(--chrome) * 100%), transparent);
 	}
