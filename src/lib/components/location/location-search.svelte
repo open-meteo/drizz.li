@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { createEventDispatcher, onDestroy, tick } from 'svelte';
 
+	import MountainIcon from '@lucide/svelte/icons/mountain';
+
 	import {
 		type GeoLocation,
 		locationKey,
@@ -155,9 +157,13 @@
 			/>
 			<div class="min-w-0 flex-1">
 				<div
-					class="truncate text-sm font-medium text-foreground group-focus-within:text-accent-foreground group-hover:text-accent-foreground"
+					class="flex items-center gap-1 text-sm font-medium text-foreground group-focus-within:text-accent-foreground group-hover:text-accent-foreground"
 				>
-					{location.name}
+					<span class="truncate">{location.name}</span>
+					<!-- GeoNames feature codes: MT is a mountain, PK a peak -->
+					{#if location.feature_code === 'MT' || location.feature_code === 'PK'}
+						<MountainIcon class="size-3.5 shrink-0 opacity-70" aria-label={m.search_mountain()} />
+					{/if}
 				</div>
 				<div
 					class="truncate text-xs text-muted-foreground group-focus-within:text-accent-foreground group-hover:text-accent-foreground"

@@ -274,6 +274,7 @@
 	"search_remove_recent_short": "Retirer des récents",
 	"search_aria": "Rechercher un lieu",
 	"search_gps": "Utiliser la position GPS",
+	"search_mountain": "Montagne",
 	"model_automatic_selection": "Sélection automatique",
 	"model_selector_aria": "Sélection : {label}",
 	"compare_models_heading": "Modèles",
