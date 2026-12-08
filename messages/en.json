@@ -274,6 +274,7 @@
 	"search_remove_recent_short": "Remove from recent",
 	"search_aria": "Search location",
 	"search_gps": "Use GPS location",
+	"search_mountain": "Mountain",
 	"model_automatic_selection": "Automatic selection",
 	"model_selector_aria": "{label} selection",
 	"compare_models_heading": "Models",

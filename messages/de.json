@@ -274,6 +274,7 @@
 	"search_remove_recent_short": "Aus den letzten entfernen",
 	"search_aria": "Ort suchen",
 	"search_gps": "GPS-Standort verwenden",
+	"search_mountain": "Berg",
 	"model_automatic_selection": "Automatische Auswahl",
 	"model_selector_aria": "Auswahl: {label}",
 	"compare_models_heading": "Modelle",
