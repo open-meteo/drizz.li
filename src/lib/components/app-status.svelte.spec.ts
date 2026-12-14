@@ -36,6 +36,31 @@ describe('app status', () => {
 		vi.restoreAllMocks();
 		if (previousVisits === null) localStorage.removeItem('app_visits');
 		else localStorage.setItem('app_visits', previousVisits);
+		localStorage.removeItem('app_install_dismissed');
+	});
+
+	const installPrompt = () =>
+		Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+			prompt: vi.fn(),
+			userChoice: Promise.resolve({ outcome: 'accepted' })
+		});
+
+	it('stops suggesting installation once the suggestion is dismissed', async () => {
+		const view = await render(AppStatus);
+		const event = installPrompt();
+		window.dispatchEvent(event);
+		await expect.element(view.getByRole('button', { name: m.app_install() })).toBeVisible();
+
+		await view.getByRole('button', { name: m.update_dismiss() }).click();
+
+		await expect.element(view.getByRole('status')).not.toBeInTheDocument();
+		expect(event.prompt).not.toHaveBeenCalled();
+
+		// the browser offers the prompt again on the next page load
+		await cleanup();
+		const later = await render(AppStatus);
+		window.dispatchEvent(installPrompt());
+		await expect.element(later.getByRole('status')).not.toBeInTheDocument();
 	});
 
 	it('prioritizes offline, update, and install while preserving pending prompts', async () => {

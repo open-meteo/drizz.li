@@ -17,6 +17,10 @@
 		userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 	}
 
+	// The browser offers the prompt again on every page load, so a dismissal has
+	// to outlive the page to count. The browser's own install entry stays.
+	const INSTALL_DISMISSED = 'app_install_dismissed';
+
 	let updateDismissed = $state(false);
 	let installPrompt = $state<BeforeInstallPromptEvent | null>(null);
 	let status = $derived.by(() => {
@@ -27,10 +31,11 @@
 	});
 
 	onMount(() => {
-		let returningVisit = false;
+		let suggestInstall = false;
 		try {
 			const visits = Number(localStorage.getItem('app_visits') ?? '0');
-			returningVisit = visits > 0;
+			// only a returning visitor, and never again once they have said no
+			suggestInstall = visits > 0 && localStorage.getItem(INSTALL_DISMISSED) == null;
 			localStorage.setItem('app_visits', String(visits + 1));
 		} catch {
 			// Installation still works when storage is disabled; only the delayed
@@ -40,7 +45,7 @@
 		const onInstallPrompt = (event: Event) => {
 			const prompt = event as BeforeInstallPromptEvent;
 			prompt.preventDefault();
-			if (returningVisit) installPrompt = prompt;
+			if (suggestInstall) installPrompt = prompt;
 		};
 		window.addEventListener('beforeinstallprompt', onInstallPrompt);
 		const onInstalled = () => (installPrompt = null);
@@ -58,6 +63,15 @@
 		await prompt.prompt();
 		await prompt.userChoice;
 		installPrompt = null;
+	}
+
+	function dismissInstall(): void {
+		installPrompt = null;
+		try {
+			localStorage.setItem(INSTALL_DISMISSED, '1');
+		} catch {
+			// without storage the suggestion is only gone until the next page load
+		}
 	}
 </script>
 
@@ -120,6 +134,14 @@
 				<button type="button" class="cursor-pointer font-bold text-primary" onclick={install}>
 					{m.app_install()}
 				</button>
+				<Button
+					variant="ghost"
+					class="-mr-1.5 size-7 shrink-0 rounded-md p-0 text-foreground/50 hover:text-foreground"
+					aria-label={m.update_dismiss()}
+					onclick={dismissInstall}
+				>
+					<XIcon class="size-4" />
+				</Button>
 			{/if}
 		</div>
 	</div>
