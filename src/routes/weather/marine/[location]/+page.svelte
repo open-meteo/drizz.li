@@ -14,12 +14,15 @@
 		storedUnits
 	} from '#lib/stores/settings.js';
 
+	import { formatZoned } from '#lib/utils/date.js';
+	import { useNow } from '#lib/utils/now.svelte.js';
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 
+	import HourGrid from '#lib/components/charts/HourGrid.svelte';
 	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
 
 	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '#lib/charts/index.js';
@@ -29,6 +32,8 @@
 	import { useHeroActions } from '../../hero.svelte';
 	import { marineModelGroups } from '../../options';
 	import ModelSelector from '../../week/[location]/ModelSelector.svelte';
+	import MarineNow, { type WaveReading } from './MarineNow.svelte';
+	import { SEA_STATES, seaState } from './sea-state';
 
 	import type { PageData } from './$types';
 
@@ -91,7 +96,18 @@
 		}
 	];
 
-	const HOURLY_VARS = CHART_SPECS.flatMap((spec) => spec.vars.map(([name]) => name));
+	// Headings are read for the current hour and the arrow row, never plotted.
+	const DIRECTION_VARS = [
+		'wave_direction',
+		'wind_wave_direction',
+		'swell_wave_direction',
+		'ocean_current_direction'
+	];
+
+	const HOURLY_VARS = [
+		...CHART_SPECS.flatMap((spec) => spec.vars.map(([name]) => name)),
+		...DIRECTION_VARS
+	];
 
 	let params = $state({
 		model: DEFAULT_MODEL,
@@ -173,6 +189,70 @@
 		if (!fetchedData) return false;
 		const wave = fetchedData.variables['wave_height'];
 		return wave != null && !wave.values.some((v) => Number.isFinite(v));
+	});
+
+	// ─── Current Readings ───────────────────────────────────────────────────────
+
+	const clock = useNow();
+
+	// the hour the clock is in; null once the page outlives its forecast
+	let nowIndex = $derived.by((): number | null => {
+		if (!fetchedData) return null;
+		const now = clock.current.getTime();
+		const i = fetchedData.timestamps.findLastIndex((t) => t <= now);
+		return i !== -1 && now < fetchedData.timestamps[i] + 3_600_000 ? i : null;
+	});
+
+	const reading = (variable: string, i: number): number | null => {
+		const value = fetchedData?.variables[variable]?.values[i];
+		return value != null && Number.isFinite(value) ? value : null;
+	};
+
+	const waveReading = (prefix: string, i: number): WaveReading | null => {
+		const height = reading(`${prefix}_height`, i);
+		if (height == null) return null;
+		return {
+			height,
+			period: reading(`${prefix}_period`, i),
+			direction: reading(`${prefix}_direction`, i)
+		};
+	};
+
+	let current = $derived.by(() => {
+		const i = nowIndex;
+		if (!fetchedData || i == null) return null;
+		const waves = waveReading('wave', i);
+		if (!waves) return null;
+		const temperature = reading('sea_surface_temperature', i);
+		const velocity = reading('ocean_current_velocity', i);
+		return {
+			time: formatZoned(new Date(fetchedData.timestamps[i]), fetchedData.timezone, 'HH:mm'),
+			waves,
+			windWaves: waveReading('wind_wave', i),
+			swell: waveReading('swell_wave', i),
+			temperature:
+				temperature == null
+					? null
+					: { value: temperature, unit: fetchedData.variables['sea_surface_temperature'].unit },
+			current:
+				velocity == null
+					? null
+					: {
+							velocity,
+							unit: fetchedData.variables['ocean_current_velocity'].unit,
+							direction: reading('ocean_current_direction', i)
+						}
+		};
+	});
+
+	// Where the waves come from, as the arrow row over the wave height chart.
+	let waveArrows = $derived.by((): { t: number; deg: number }[] => {
+		const directions = fetchedData?.variables['wave_direction']?.values ?? [];
+		const out: { t: number; deg: number }[] = [];
+		for (let i = 0; i < timestampsSec.length; i++) {
+			if (Number.isFinite(directions[i])) out.push({ t: timestampsSec[i], deg: directions[i] });
+		}
+		return out;
 	});
 
 	interface ChartDef {
@@ -274,6 +354,27 @@
 	</div>
 {/if}
 
+{#if fetchedData && !noSeaHere}
+	<div class="sea-scale mb-6 grid gap-6">
+		{#if current}
+			<MarineNow {...current} />
+		{/if}
+		<HourGrid
+			title={m.marine_hourly_heading()}
+			timestamps={timestampsSec}
+			timezone={fetchedData.timezone}
+			values={fetchedData.variables['wave_height'].values}
+			cell={(height) => {
+				const sea = seaState(height);
+				return { color: sea.color, label: sea.label() };
+			}}
+			format={(height) => `${height.toFixed(1)} m`}
+			legend={SEA_STATES.map((sea) => ({ color: sea.color, label: sea.label() }))}
+			group={CHART_GROUP}
+		/>
+	</div>
+{/if}
+
 <!-- `relative` lets the placeholder dissolve over the finished charts (skeletonOut) -->
 <div class="relative">
 	{#if fetchedData && !noSeaHere}
@@ -297,6 +398,7 @@
 							bands={fetchedData.daylightBands}
 							unit={def.unit}
 							showCredit={def.showCredit}
+							windArrows={def.title === 'Wave height' ? waveArrows : []}
 							zeroBaseLeft={def.title !== 'Sea surface temperature'}
 							{showLegend}
 							height={300}
@@ -330,3 +432,27 @@
 		</ChartToolbar>
 	</div>
 {/if}
+
+<style>
+	/* One blue from near the surface (calm) to the far end of the ramp (high),
+	   so a calm sea recedes into the card on either theme. */
+	.sea-scale {
+		--sea-1: #cce3fd;
+		--sea-2: #9dc8f7;
+		--sea-3: #6aabf1;
+		--sea-4: #338ced;
+		--sea-5: #2370cd;
+		--sea-6: #1757ac;
+		--sea-7: #0e3d7e;
+	}
+
+	:global(.dark) .sea-scale {
+		--sea-1: #0e3d7e;
+		--sea-2: #1757ac;
+		--sea-3: #2370cd;
+		--sea-4: #338ced;
+		--sea-5: #6aabf1;
+		--sea-6: #9dc8f7;
+		--sea-7: #cce3fd;
+	}
+</style>
