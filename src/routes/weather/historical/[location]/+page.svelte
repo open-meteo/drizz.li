@@ -4,26 +4,29 @@
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
-	import { reportPageReady } from '$lib/stores/page-transition.svelte';
+	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
 	import {
+		requestTimezone,
 		setActiveLocation,
 		storedArchiveModel,
 		storedChartLayout,
+		storedTimezone,
 		storedUnits,
 		storedVariablePrefs
-	} from '$lib/stores/settings';
+	} from '#lib/stores/settings.js';
 
-	import { skeletonOut } from '$lib/utils/skeleton-fade';
+	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 
-	import { ChartContainer } from '$lib/components/charts';
+	import { ChartContainer } from '#lib/components/charts/index.js';
+	import LocationMetadata from '#lib/components/location-metadata.svelte';
 
-	import * as m from '$lib/paraglide/messages';
+	import * as m from '#lib/paraglide/messages.js';
 	import {
 		type ClimateNormals,
 		type HistoricalForecastResult,
 		fetchClimateNormals,
 		fetchHistoricalWeather
-	} from '$lib/services/weather';
+	} from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { archiveModelGroups, defaultParameters } from '../../options';
@@ -133,7 +136,7 @@
 			temperature_unit: params.temperature_unit as 'celsius' | 'fahrenheit',
 			wind_speed_unit: params.wind_speed_unit as 'kmh' | 'ms' | 'mph' | 'kn',
 			precipitation_unit: params.precipitation_unit as 'mm' | 'inch',
-			timezone: loc.timezone
+			timezone: requestTimezone(loc, $storedTimezone)
 		})
 			.then((r) => {
 				if (version !== requestVersion) return;
@@ -222,9 +225,9 @@
 	}
 </script>
 
-<!-- the reanalysis picker rides in the layout's location row -->
+<!-- Model selection forms part of the shared forecast heading. -->
 {#snippet heroActions()}
-	<div class="flex w-full min-w-0 items-center gap-3 sm:w-auto">
+	<div class="flex min-w-0 max-w-full items-center gap-3">
 		<ModelSelector
 			selectedModel={archiveModel}
 			groups={archiveModelGroups}
@@ -237,10 +240,7 @@
 	</div>
 {/snippet}
 
-<svelte:head>
-	<title>Drizz.li | {m.page_historical_subtitle()}</title>
-	<meta name="description" content="Past weather and climate-normal comparisons for any location" />
-</svelte:head>
+<LocationMetadata {location} view="historical" />
 
 <DateRangeControls
 	start={startDate}

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages';
+	import * as m from '#lib/paraglide/messages.js';
 
 	import { getColor } from '../../utils/colors';
 	import { type WeatherUnits, getPrecipUnit, getTempUnit } from '../../week/[location]/types';
 
-	import type { ClimateNormals } from '$lib/services/weather';
+	import type { ClimateNormals } from '#lib/services/weather.js';
 	import type { MonthOutlook } from './outlook';
 
 	interface Props {
@@ -54,9 +54,9 @@
 				<div>
 					<p class="text-xs font-medium text-muted-foreground">{m.stat_mean_temperature()}</p>
 					<p class="text-2xl leading-tight font-bold tabular-nums">
-						{fmtTemp(month.tMean)}<span class="text-base font-semibold text-muted-foreground"
-							>{tempUnit.replace('°', '')}</span
-						>
+						{fmtTemp(month.tMean)}<span class="text-base font-semibold text-muted-foreground">
+							{tempUnit.replace('°', '')}
+						</span>
 					</p>
 				</div>
 				<div class="ml-auto text-right">

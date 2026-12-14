@@ -3,30 +3,34 @@
 	import { MediaQuery, SvelteDate } from 'svelte/reactivity';
 	import { get } from 'svelte/store';
 
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
-	import { reportPageReady } from '$lib/stores/page-transition.svelte';
+	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
 	import {
+		requestTimezone,
 		setActiveLocation,
 		storedChartLayout,
 		storedModel,
+		storedTimezone,
 		storedUnits,
 		storedVariablePrefs
-	} from '$lib/stores/settings';
+	} from '#lib/stores/settings.js';
 
-	import { formatZoned } from '$lib/utils/date';
-	import { daySwap, runDayTransition } from '$lib/utils/day-swap';
-	import { buildLocationRoute } from '$lib/utils/location';
-	import { syncSearchParams, unlessDefault } from '$lib/utils/url-state';
+	import { formatZoned } from '#lib/utils/date.js';
+	import { daySwap, runDayTransition } from '#lib/utils/day-swap.js';
+	import { buildLocationRoute } from '#lib/utils/location.js';
+	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
-	import { href } from '$lib/i18n';
-	import * as m from '$lib/paraglide/messages';
+	import LocationMetadata from '#lib/components/location-metadata.svelte';
+
+	import { href } from '#lib/i18n.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import {
 		type FriendlyWeatherError,
 		type WeekForecastResult,
 		fetchWeekForecast,
 		humanizeWeatherError
-	} from '$lib/services/weather';
+	} from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { defaultParameters, inDomainCity } from '../../options';
@@ -193,7 +197,7 @@
 	onMount(() => {
 		// the URL wins over the persisted choice, so a shared link opens on the
 		// same model the sender was looking at
-		const fromUrl = get(page).url.searchParams.get('model');
+		const fromUrl = page.url.searchParams.get('model');
 		params.models = [fromUrl || get(storedModel)];
 		mounted = true;
 	});
@@ -207,7 +211,7 @@
 	// today and making the visitor click.
 	let wantedDay: string | null = $state(null);
 	onMount(() => {
-		const param = get(page).url.searchParams.get('day');
+		const param = page.url.searchParams.get('day');
 		if (!param || !/^\d{4}-\d{2}-\d{2}$/.test(param)) return;
 
 		const target = Date.parse(`${param}T12:00:00Z`);
@@ -268,7 +272,7 @@
 		return JSON.stringify({
 			latitude: loc.latitude!,
 			longitude: loc.longitude!,
-			timezone: loc.timezone,
+			timezone: requestTimezone(loc, $storedTimezone),
 			model,
 			hourly: [...hourlyVars].sort(),
 			temperature_unit: params.temperature_unit,
@@ -403,15 +407,11 @@
 	});
 </script>
 
-<svelte:head>
-	<title>Drizz.li | {m.page_week_title()}</title>
-	<link rel="canonical" href="https://drizz.li/weather/week" />
-	<meta name="description" content="Weekly weather forecast with detailed hourly data" />
-</svelte:head>
+<LocationMetadata {location} view="week" />
 
-<!-- the model picker rides in the layout's location row (see weather/+layout) -->
+<!-- Model selection forms part of the shared forecast heading. -->
 {#snippet heroActions()}
-	<div class="flex w-full min-w-0 items-center gap-3 sm:w-auto">
+	<div class="flex min-w-0 max-w-full items-center gap-3">
 		<ModelSelector
 			selectedModel={params.models?.[0] ?? 'best_match'}
 			onModelChange={(model) => {

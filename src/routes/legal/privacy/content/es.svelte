@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ProsePage from '$lib/components/prose-page.svelte';
+	import ProsePage from '#lib/components/prose-page.svelte';
 </script>
 
 <ProsePage title="Política de privacidad" subtitle="Última actualización: 14 de agosto de 2026">
@@ -26,9 +26,9 @@
 		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Como en
 		cualquier petición web, esto transmite tu dirección IP y la ubicación o término buscado a
 		Open-Meteo. Nosotros no recibimos ni almacenamos nada de eso. Consulta
-		<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener"
-			>las condiciones e información de privacidad de Open-Meteo</a
-		>. Base jurídica: nuestro interés legítimo en entregar el contenido que solicitas (art. 6.1.f
+		<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">
+			las condiciones e información de privacidad de Open-Meteo
+		</a>. Base jurídica: nuestro interés legítimo en entregar el contenido que solicitas (art. 6.1.f
 		del RGPD).
 	</p>
 	<h3>Alojamiento</h3>

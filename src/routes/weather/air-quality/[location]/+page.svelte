@@ -3,22 +3,27 @@
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
-	import { reportPageReady } from '$lib/stores/page-transition.svelte';
-	import { setActiveLocation, storedAirQualityDomain } from '$lib/stores/settings';
+	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
+	import {
+		requestTimezone,
+		setActiveLocation,
+		storedAirQualityDomain,
+		storedTimezone
+	} from '#lib/stores/settings.js';
 
-	import { skeletonOut } from '$lib/utils/skeleton-fade';
-	import { syncSearchParams, unlessDefault } from '$lib/utils/url-state';
+	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
+	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
-	import { Label } from '$lib/components/ui/label';
-	import { Switch } from '$lib/components/ui/switch';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 
-	import { ChartContainer, ChartToolbar } from '$lib/components/charts';
+	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
 
-	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '$lib/charts';
-	import * as m from '$lib/paraglide/messages';
-	import { type AirQualityResult, fetchAirQuality } from '$lib/services/weather';
+	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '#lib/charts/index.js';
+	import * as m from '#lib/paraglide/messages.js';
+	import { type AirQualityResult, fetchAirQuality } from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { airQualityDomainGroups } from '../../options';
@@ -125,7 +130,7 @@
 
 	onMount(() => {
 		// a shared link carries its domain; otherwise fall back to the stored choice
-		const fromUrl = get(page).url.searchParams.get('domain');
+		const fromUrl = page.url.searchParams.get('domain');
 		domain = fromUrl || get(storedAirQualityDomain);
 		mounted = true;
 	});
@@ -157,7 +162,7 @@
 			longitude: loc.longitude!,
 			hourlyVariables: HOURLY_VARS,
 			domains: selectedDomain,
-			timezone: loc.timezone
+			timezone: requestTimezone(loc, $storedTimezone)
 		})
 			.then((result: AirQualityResult) => {
 				if (version !== requestVersion) return;
@@ -237,7 +242,7 @@
 
 <!-- the domain picker rides in the layout's location row (see weather/+layout) -->
 {#snippet heroActions()}
-	<div class="flex w-full items-center gap-3 sm:w-auto">
+	<div class="flex max-w-full min-w-0 items-center gap-3">
 		<ModelSelector
 			selectedModel={domain}
 			groups={airQualityDomainGroups}

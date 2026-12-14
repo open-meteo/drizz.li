@@ -1,23 +1,30 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
-	import { reportPageReady } from '$lib/stores/page-transition.svelte';
-	import { setActiveLocation, storedModel, storedUnits } from '$lib/stores/settings';
+	import { markPageReady, reportPageReady } from '#lib/stores/page-transition.svelte.js';
+	import {
+		requestTimezone,
+		setActiveLocation,
+		storedModel,
+		storedTimezone,
+		storedUnits
+	} from '#lib/stores/settings.js';
 
-	import { formatZoned } from '$lib/utils/date';
-	import { skeletonOut } from '$lib/utils/skeleton-fade';
-	import { listUnlessDefault, readList, syncSearchParams } from '$lib/utils/url-state';
+	import { formatZoned } from '#lib/utils/date.js';
+	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
+	import { listUnlessDefault, readList, syncSearchParams } from '#lib/utils/url-state.js';
 
 	import {
 		ChartContainer,
 		ChartToolbar,
 		type ExportLegendItem,
 		type ExportableChart
-	} from '$lib/components/charts';
+	} from '#lib/components/charts/index.js';
+	import LocationMetadata from '#lib/components/location-metadata.svelte';
 
 	import {
 		CHART_COLORS,
@@ -27,16 +34,15 @@
 		groupRange,
 		isColumnUnit,
 		setGroupRange
-	} from '$lib/charts';
-	import * as m from '$lib/paraglide/messages';
+	} from '#lib/charts/index.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import {
 		type FriendlyWeatherError,
 		type ModelCompareResult,
 		fetchModelComparison,
 		humanizeWeatherError
-	} from '$lib/services/weather';
+	} from '#lib/services/weather.js';
 
-	import { useHeroActions } from '../../hero.svelte';
 	import { defaultParameters, hourly, modelGroups, models as modelOptions } from '../../options';
 	import ComparisonSelectionPanel from './ComparisonSelectionPanel.svelte';
 	import ModelPictogramTimeline from './ModelPictogramTimeline.svelte';
@@ -185,7 +191,6 @@
 	);
 
 	reportPageReady(() => mounted && !loading);
-	useHeroActions(heroActions);
 
 	$effect(() => setActiveLocation(data.location));
 	$effect(() => {
@@ -195,7 +200,7 @@
 	});
 
 	onMount(() => {
-		const url = get(page).url;
+		const url = page.url;
 		const urlModels = sanitizeList(readList(url, 'models'), MODEL_IDS);
 		const urlVars = sanitizeList(readList(url, 'vars'), VARIABLE_IDS);
 		if (urlModels) params.models = orderModels(urlModels);
@@ -248,6 +253,7 @@
 		const modelList = [...appliedModels];
 		const hourlyVars = [...appliedHourly];
 		const loc = location;
+		const timezone = requestTimezone(loc, $storedTimezone);
 		const units = {
 			temperature_unit: params.temperature_unit as 'celsius' | 'fahrenheit',
 			wind_speed_unit: params.wind_speed_unit as 'kmh' | 'ms' | 'mph' | 'kn',
@@ -264,11 +270,15 @@
 			fetchedData = null;
 			loading = false;
 			loadError = null;
+			markPageReady();
 			return;
 		}
 
-		const hasFetchedData = untrack(() => fetchedData !== null);
-		loading = !hasFetchedData;
+		// Keep the previous comparison rendered while refreshing, but still mark the
+		// request as loading. Location navigations clear the layout's page-ready flag;
+		// if `loading` stayed false because old data exists, reportPageReady would not
+		// re-run when this request finishes and the page-wide loading veil would remain.
+		loading = true;
 		loadError = null;
 		const timer = window.setTimeout(() => {
 			const controller = new AbortController();
@@ -285,7 +295,7 @@
 					],
 					models: modelList,
 					...units,
-					timezone: loc.timezone
+					timezone
 				},
 				{ signal: controller.signal }
 			)
@@ -599,20 +609,18 @@
 	);
 </script>
 
-<svelte:head>
-	<title>Drizz.li | {m.page_compare_title()}</title>
-	<link rel="canonical" href="https://drizz.li/weather/compare" />
-	<meta name="description" content={m.page_compare_description()} />
-</svelte:head>
+<LocationMetadata {location} view="compare" />
 
 {#snippet rangeControls(compact = false)}
-	<div class="flex min-w-max items-center gap-2" aria-label={m.range_group_aria()}>
+	<div class="flex min-w-max items-center gap-2" role="group" aria-label={m.range_group_aria()}>
 		{#if zoomActive}
 			<button
 				type="button"
 				class="rounded-lg border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-				onclick={resetZoom}>{m.reset_zoom()}</button
+				onclick={resetZoom}
 			>
+				{m.reset_zoom()}
+			</button>
 		{/if}
 		<div class="inline-flex rounded-lg bg-muted p-0.5 text-xs font-semibold" role="group">
 			{#each rangePresets as preset (preset.label())}
@@ -621,79 +629,14 @@
 					class="rounded-md px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm {compact
 						? 'min-h-9'
 						: ''}"
-					onclick={preset.apply}>{preset.label()}</button
+					onclick={preset.apply}
 				>
+					{preset.label()}
+				</button>
 			{/each}
 		</div>
 	</div>
 {/snippet}
-
-{#snippet heroActions()}
-	<!-- Same footprint and look as the model selector on the other pages, so the
-	     title row is the same height everywhere. Selection itself happens in the
-	     multi-select panel further down, so this only hands over to it. -->
-	<div class="flex w-full min-w-0 items-center gap-3 sm:w-auto">
-		<button
-			type="button"
-			class="group flex h-auto min-h-12 w-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl border-2 border-primary/35 bg-card py-1.5 ps-2.5 pe-3 text-left shadow-sm transition-colors hover:border-primary/70 hover:shadow-md sm:min-h-14 sm:w-80 sm:flex-none sm:gap-3 sm:py-2"
-			onclick={() =>
-				document.getElementById('models')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-		>
-			<div
-				class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary sm:size-9"
-			>
-				<!-- layered-globe icon, matching the model selector -->
-				<svg
-					class="size-4.5 sm:size-5"
-					fill="none"
-					stroke="currentColor"
-					viewBox="0 0 24 24"
-					stroke-width="1.75"
-				>
-					<circle cx="12" cy="12" r="9" />
-					<path
-						stroke-linecap="round"
-						d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"
-					/>
-				</svg>
-			</div>
-			<div class="flex min-w-0 flex-1 flex-col items-start gap-0 overflow-hidden">
-				<span class="text-[11px] font-semibold tracking-wide text-primary uppercase">
-					{m.compare_models_heading()}
-				</span>
-				<span class="max-w-full truncate text-[13px] font-bold text-foreground sm:text-sm">
-					{params.models.length} / {modelOptions.length}
-				</span>
-				<span
-					class="hidden max-w-full truncate text-[11px] leading-tight text-muted-foreground sm:block"
-				>
-					{m.compare_models_choose()}
-				</span>
-			</div>
-			<svg
-				class="size-4 shrink-0 text-muted-foreground"
-				fill="none"
-				stroke="currentColor"
-				viewBox="0 0 24 24"
-				stroke-width="2"
-			>
-				<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
-			</svg>
-		</button>
-	</div>
-
-	<div class="lg:absolute lg:right-0 lg:top-20 z-40 hidden items-center gap-3 lg:flex">
-		<span class="text-xs text-muted-foreground">
-			{m.meteograms_zoom_hint()}
-			<kbd class="rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px]">Ctrl</kbd
-			>
-			{m.meteograms_zoom_hint_end()}
-		</span>
-		{@render rangeControls()}
-	</div>
-{/snippet}
-
-<div class="-mx-3 mb-3 overflow-x-auto px-3 lg:hidden">{@render rangeControls(true)}</div>
 
 {#if loadError}
 	<div
@@ -708,8 +651,10 @@
 		<button
 			type="button"
 			class="mt-2 rounded-md border border-destructive/40 bg-background px-3 py-1 text-xs font-semibold text-destructive"
-			onclick={() => retryNonce++}>{m.action_try_again()}</button
+			onclick={() => retryNonce++}
 		>
+			{m.action_try_again()}
+		</button>
 		{#if loadError.detail}
 			<details class="mt-2 text-xs text-destructive/70">
 				<summary>{m.error_technical_details()}</summary>
@@ -752,9 +697,16 @@
 			>
 				{#each chartDefs as def, i (def.title)}
 					<div class="px-0 pt-1.5 pb-1 lg:px-4 lg:pb-3 {i > 0 ? 'border-t border-border/50' : ''}">
-						<div class="mb-1 px-3 lg:px-0">
-							<h2 class="text-sm font-bold tracking-tight">{def.title}</h2>
-							<p class="text-xs text-muted-foreground">{def.subtitle}</p>
+						<div
+							class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 lg:px-0"
+						>
+							<div class="min-w-0">
+								<h2 class="text-sm font-bold tracking-tight">{def.title}</h2>
+								<p class="text-xs text-muted-foreground">{def.subtitle}</p>
+							</div>
+							{#if i === 0}
+								<div class="max-w-full overflow-x-auto">{@render rangeControls(true)}</div>
+							{/if}
 						</div>
 						<ChartContainer
 							loading={loading && !fetchedData}

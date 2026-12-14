@@ -14,8 +14,10 @@ import { Model } from '@openmeteo/sdk/model';
 import { Unit } from '@openmeteo/sdk/unit';
 import { fetchWeatherApi } from 'openmeteo';
 
-import { type DaylightBand, buildDaylightBands } from '$lib/charts/bands';
-import * as m from '$lib/paraglide/messages';
+import { localDayDates, localDayHours } from '#lib/utils/date.js';
+
+import { type DaylightBand, buildDaylightBands } from '#lib/charts/bands.js';
+import * as m from '#lib/paraglide/messages.js';
 
 import type { VariableWithValues } from '@openmeteo/sdk/variable-with-values';
 import type { VariablesWithTime } from '@openmeteo/sdk/variables-with-time';
@@ -231,6 +233,7 @@ export interface WeekForecastResult {
 	timezone: string;
 	hourlyTimestamps: number[];
 	hourlyDates: Date[];
+	/** Local noon of each day in `timezone`, see `localDayDates`. */
 	dailyDates: Date[];
 	daylightBands: DaylightBand[];
 }
@@ -274,9 +277,15 @@ export interface EnsembleForecastParams extends WeatherLocation, WeatherUnitPara
 
 export interface EnsembleVariableData {
 	members: number[][];
-	average: number[];
-	min: number[];
-	max: number[];
+	/** Percentiles across members per timestep (p50 is the median; p0/p100 are
+	 *  the member extremes). */
+	p0: number[];
+	p10: number[];
+	p25: number[];
+	p50: number[];
+	p75: number[];
+	p90: number[];
+	p100: number[];
 	unit: string;
 }
 
@@ -422,6 +431,34 @@ function weekHourlyFromByName(byName: Record<string, number[]>): WeekHourlyData 
 }
 
 /**
+ * Hours fetched beyond the requested days, on either side. The API lays its
+ * hours out on a single utc offset, today's (see `localDayDates`), so on days
+ * with another offset the first local day would start late or the last one end
+ * early. `hoursOnDays` then cuts the series back to the local days.
+ *
+ * One hour covers a DST change (Antarctica/Troll jumps two). Three are for the
+ * archive, where today's offset also applies to past decades: since 1940 one
+ * hour covers 331 of 418 zones and three cover 404; the remaining polar stations
+ * and Pacific islands are off by four hours up to a day.
+ */
+const EDGE_HOURS = 3;
+
+/** Index range of the hourly timestamps that fall on the local days of `dailyDates`. */
+function hoursOnDays(
+	timestampsMs: number[],
+	dailyDates: Date[],
+	timezone: string
+): { start: number; end: number } {
+	const hours = timestampsMs.map((t) => new Date(t));
+	return (
+		localDayHours(hours, dailyDates[0], dailyDates.length, timezone) ?? {
+			start: 0,
+			end: timestampsMs.length
+		}
+	);
+}
+
+/**
  * Fetches the 7-day (week) weather forecast for a single location and model.
  * Returns typed hourly and daily data structures.
  */
@@ -446,6 +483,12 @@ export async function fetchWeekForecast(params: WeekForecastParams): Promise<Wee
 		precipitation_unit: params.precipitation_unit ?? 'mm',
 		forecast_days: forecastDays,
 		past_days: pastDays,
+		// the hourly range, set apart from the daily *_days above: counts from
+		// today's midnight in the API's offset, EDGE_HOURS wider on both sides
+		// (within the forecast API's 16 days)
+		initial_hours: 0,
+		past_hours: pastDays * 24 + EDGE_HOURS,
+		forecast_hours: Math.min(forecastDays * 24 + EDGE_HOURS, 16 * 24),
 		models: modelParam,
 		timezone: params.timezone
 	};
@@ -466,8 +509,13 @@ export async function fetchWeekForecast(params: WeekForecastParams): Promise<Wee
 	const hourlyBlock = response.hourly()!;
 	const dailyBlock = response.daily()!;
 
-	// Hourly: variables are in the same order as WEEK_HOURLY_VARS
-	const hourlyTimestamps = getTimestamps(hourlyBlock);
+	// Daily: variables are in the same order as WEEK_DAILY_VARS
+	const dailyDates = localDayDates(getTimestamps(dailyBlock), utcOffsetSeconds, timezone);
+
+	// Hourly: cut back to the local days (see EDGE_HOURS)
+	const allHours = getTimestamps(hourlyBlock);
+	const hours = hoursOnDays(allHours, dailyDates, timezone);
+	const hourlyTimestamps = allHours.slice(hours.start, hours.end);
 	const hourlyDates = hourlyTimestamps.map((t) => new Date(t));
 
 	// Values come back in the requested order; index them by API name so
@@ -475,13 +523,10 @@ export async function fetchWeekForecast(params: WeekForecastParams): Promise<Wee
 	const byName: Record<string, number[]> = {};
 	hourlyVars.forEach((name, i) => {
 		const variable = hourlyBlock.variables(i);
-		byName[name] = variable ? getValues(variable) : [];
+		byName[name] = variable ? getValues(variable).slice(hours.start, hours.end) : [];
 	});
 
 	const hourly = weekHourlyFromByName(byName);
-
-	// Daily: variables are in the same order as WEEK_DAILY_VARS
-	const dailyDates = getDates(dailyBlock);
 
 	const sunriseVar = dailyBlock.variables(3)!;
 	const sunsetVar = dailyBlock.variables(4)!;
@@ -666,8 +711,10 @@ export async function fetchModelComparison(
  * Fetches ensemble forecast data from the ensemble API.
  * Separately fetches daily sunrise/sunset from the standard forecast API.
  *
- * Returns typed ensemble data with per-variable member arrays, averages, and spreads,
- * plus a flat record structure for compatibility with existing chart utilities.
+ * Returns typed ensemble data with per-variable member arrays and percentile
+ * spreads (p0-p100 - the API offers no server-side aggregation, so
+ * they are computed here from the members), plus a flat record structure for
+ * compatibility with existing chart utilities.
  */
 export async function fetchEnsembleForecast(
 	params: EnsembleForecastParams
@@ -768,34 +815,43 @@ export async function fetchEnsembleForecast(
 				hourlyUnitsFlat[flatKey] = unitStr;
 			}
 
-			// Calculate average, min, max across members
-			const average = new Array<number>(timeLength).fill(0);
-			const min = new Array<number>(timeLength).fill(Infinity);
-			const max = new Array<number>(timeLength).fill(-Infinity);
+			// Calculate percentiles across members. Timesteps without any member
+			// value stay 0, matching the padding past a model's horizon (the pages
+			// trim the axis on that sentinel).
+			const p0 = new Array<number>(timeLength).fill(0);
+			const p10 = new Array<number>(timeLength).fill(0);
+			const p25 = new Array<number>(timeLength).fill(0);
+			const p50 = new Array<number>(timeLength).fill(0);
+			const p75 = new Array<number>(timeLength).fill(0);
+			const p90 = new Array<number>(timeLength).fill(0);
+			const p100 = new Array<number>(timeLength).fill(0);
 
 			for (let t = 0; t < timeLength; t++) {
-				let count = 0;
+				const values: number[] = [];
 				for (const memberValues of members) {
 					const val = memberValues[t];
-					if (val !== null && val !== undefined && !isNaN(val)) {
-						average[t] += val;
-						count++;
-						if (val < min[t]) min[t] = val;
-						if (val > max[t]) max[t] = val;
-					}
+					if (val !== null && val !== undefined && !isNaN(val)) values.push(val);
 				}
-				if (count > 0) {
-					average[t] = Math.round((average[t] / count) * 10) / 10;
-				}
-				if (min[t] === Infinity) min[t] = 0;
-				if (max[t] === -Infinity) max[t] = 0;
+				if (values.length === 0) continue;
+				values.sort((a, b) => a - b);
+				p0[t] = values[0];
+				p10[t] = percentileSorted(values, 0.1);
+				p25[t] = percentileSorted(values, 0.25);
+				p50[t] = percentileSorted(values, 0.5);
+				p75[t] = percentileSorted(values, 0.75);
+				p90[t] = percentileSorted(values, 0.9);
+				p100[t] = values[values.length - 1];
 			}
 
 			variables[varName] = {
 				members,
-				average,
-				min,
-				max,
+				p0,
+				p10,
+				p25,
+				p50,
+				p75,
+				p90,
+				p100,
 				unit: unitStr
 			};
 		}
@@ -949,6 +1005,7 @@ export interface HistoricalForecastResult {
 	timezone: string;
 	hourlyTimestamps: number[];
 	hourlyDates: Date[];
+	/** Local noon of each day in `timezone`, see `localDayDates`. */
 	dailyDates: Date[];
 	daylightBands: DaylightBand[];
 }
@@ -976,6 +1033,30 @@ const HISTORICAL_DAILY_VARS = [
 // ─── Historical (Archive) Fetch ─────────────────────────────────────────────
 
 /**
+ * `start_hour` / `end_hour` of an archive request: the hourly range, set apart
+ * from the daily `start_date` / `end_date` so it reaches EDGE_HOURS past the
+ * requested days on either side. The API reads them as wall time in its offset,
+ * so the dates are parsed as UTC only to step whole hours. The archive rejects
+ * hours before 1940 instead of clipping them; the end needs no such guard, as
+ * the historical page keeps the end date days behind today.
+ */
+function archiveHours(startDate: string, endDate: string): Record<string, string> {
+	const start = Date.parse(`${startDate}T00:00Z`);
+	const end = Date.parse(`${endDate}T00:00Z`);
+	// malformed dates are the API's to reject
+	if (!Number.isFinite(start) || !Number.isFinite(end)) return {};
+
+	const hour = 3_600_000;
+	const firstServed = Date.UTC(1940, 0, 1);
+	const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16);
+	return {
+		start_hour: iso(Math.max(start - EDGE_HOURS * hour, firstServed)),
+		// inclusive: the last day's 23:00 plus the margin
+		end_hour: iso(end + (23 + EDGE_HOURS) * hour)
+	};
+}
+
+/**
  * Fetches reanalysis (ERA5) weather for a past date range from the Open-Meteo
  * archive API. Returns the same hourly shape as the week forecast (so the
  * existing meteograms and hourly table render it unchanged) plus a richer daily
@@ -994,6 +1075,7 @@ export async function fetchHistoricalWeather(
 		longitude: params.longitude,
 		start_date: params.start_date,
 		end_date: params.end_date,
+		...archiveHours(params.start_date, params.end_date),
 		hourly: hourlyVars.join(','),
 		daily: HISTORICAL_DAILY_VARS.join(','),
 		temperature_unit: params.temperature_unit ?? 'celsius',
@@ -1016,18 +1098,22 @@ export async function fetchHistoricalWeather(
 	const hourlyBlock = response.hourly()!;
 	const dailyBlock = response.daily()!;
 
-	const hourlyTimestamps = getTimestamps(hourlyBlock);
+	// Daily variables come back in HISTORICAL_DAILY_VARS order.
+	const dailyDates = localDayDates(getTimestamps(dailyBlock), utcOffsetSeconds, timezone);
+
+	// cut back to the local days (see EDGE_HOURS)
+	const allHours = getTimestamps(hourlyBlock);
+	const hours = hoursOnDays(allHours, dailyDates, timezone);
+	const hourlyTimestamps = allHours.slice(hours.start, hours.end);
 	const hourlyDates = hourlyTimestamps.map((t) => new Date(t));
 
 	const byName: Record<string, number[]> = {};
 	hourlyVars.forEach((name, i) => {
 		const variable = hourlyBlock.variables(i);
-		byName[name] = variable ? getValues(variable) : [];
+		byName[name] = variable ? getValues(variable).slice(hours.start, hours.end) : [];
 	});
 	const hourly = weekHourlyFromByName(byName);
 
-	// Daily variables come back in HISTORICAL_DAILY_VARS order.
-	const dailyDates = getDates(dailyBlock);
 	const d = (i: number): number[] => {
 		const v = dailyBlock.variables(i);
 		return v ? getValues(v) : [];

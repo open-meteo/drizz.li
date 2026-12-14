@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { Select as SelectPrimitive } from 'bits-ui';
 
-	import { type WithoutChild, cn } from '$lib/utils/ui.js';
+	import { type WithoutChild, cn } from '#lib/utils/ui.js';
 
 	import SelectPortal from './select-portal.svelte';
 	import SelectScrollDownButton from './select-scroll-down-button.svelte';
 	import SelectScrollUpButton from './select-scroll-up-button.svelte';
 
-	import type { WithoutChildrenOrChild } from '$lib/utils/ui.js';
+	import type { WithoutChildrenOrChild } from '#lib/utils/ui.js';
 	import type { ComponentProps } from 'svelte';
 
 	let {
 		ref = $bindable(null),
 		class: className,
+		viewportClass,
 		sideOffset = 4,
 		portalProps,
 		children,
@@ -20,6 +21,7 @@
 		...restProps
 	}: WithoutChild<SelectPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof SelectPortal>>;
+		viewportClass?: string;
 	} = $props();
 </script>
 
@@ -38,7 +40,8 @@
 		<SelectScrollUpButton />
 		<SelectPrimitive.Viewport
 			class={cn(
-				'h-(--bits-select-anchor-height) w-full min-w-(--bits-select-anchor-width) scroll-my-1 p-1'
+				'h-(--bits-select-anchor-height) w-full min-w-(--bits-select-anchor-width) scroll-my-1 p-1',
+				viewportClass
 			)}
 		>
 			{@render children?.()}

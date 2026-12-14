@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { formatZoned, getRelativeDayLabel } from '$lib/utils/date';
+	import { formatZoned, getRelativeDayLabel } from '#lib/utils/date.js';
 
-	import * as m from '$lib/paraglide/messages';
+	import * as m from '#lib/paraglide/messages.js';
 
 	import {
 		buildDayNarrative,
@@ -202,9 +202,9 @@
 						<dd class="font-semibold tabular-nums">
 							{daylight}
 							{#if sunshine != null}
-								<span class="font-medium text-muted-foreground"
-									>· {m.sunshine_share({ percent: sunshine })}</span
-								>
+								<span class="font-medium text-muted-foreground">
+									· {m.sunshine_share({ percent: sunshine })}
+								</span>
 							{/if}
 						</dd>
 					</div>
@@ -255,9 +255,9 @@
 							<div class="truncate font-semibold">
 								{moonPhaseName(phase!)}
 								{#if illumination != null}
-									<span class="font-medium text-muted-foreground tabular-nums"
-										>· {illumination}%</span
-									>
+									<span class="font-medium text-muted-foreground tabular-nums">
+										· {illumination}%
+									</span>
 								{/if}
 							</div>
 						</div>

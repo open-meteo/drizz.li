@@ -1,34 +1,37 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { get } from 'svelte/store';
-	import { fade, fly } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 
 	import { afterNavigate, onNavigate } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
 	import {
 		mapTransitionCover,
 		markPageLoading,
 		markPageReady,
 		pageContentReady
-	} from '$lib/stores/page-transition.svelte';
-	import { hasStoredLocation, storedTheme } from '$lib/stores/settings';
+	} from '#lib/stores/page-transition.svelte.js';
+	import { hasStoredLocation, storedTheme } from '#lib/stores/settings.js';
 
 	import {
 		canStartViewTransition,
 		startViewTransition,
 		supportsViewTransitions
-	} from '$lib/utils/view-transition';
+	} from '#lib/utils/view-transition.js';
 
-	import Footer from '$lib/components/navigation/footer.svelte';
-	import Header from '$lib/components/navigation/header.svelte';
-	import MobileBottomNav from '$lib/components/navigation/mobile-bottom-nav.svelte';
-	import WeatherNav from '$lib/components/navigation/weather-nav.svelte';
-	import UpdateNotification from '$lib/components/update-notification.svelte';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 
-	import { routePath } from '$lib/i18n';
-	import * as m from '$lib/paraglide/messages';
-	import { initialLocation } from '$lib/services/geolocation';
+	import Footer from '#lib/components/navigation/footer.svelte';
+	import Header from '#lib/components/navigation/header.svelte';
+	import MobileBottomNav from '#lib/components/navigation/mobile-bottom-nav.svelte';
+	import MobileMoreSheet from '#lib/components/navigation/mobile-more-sheet.svelte';
+	import WeatherNav from '#lib/components/navigation/weather-nav.svelte';
+	import UpdateNotification from '#lib/components/update-notification.svelte';
+
+	import { routePath } from '#lib/i18n.js';
+	import * as m from '#lib/paraglide/messages.js';
+	import { initialLocation } from '#lib/services/geolocation.js';
 
 	import './layout.css';
 
@@ -40,7 +43,7 @@
 	// topbar would otherwise sit on its placeholder for the whole visit. Ask
 	// once here; the answer is shared with whatever asks next.
 	onMount(() => {
-		if (!get(page).data.location && !hasStoredLocation()) void initialLocation();
+		if (!page.data.location && !hasStoredLocation()) void initialLocation();
 	});
 
 	// keep the .dark class in sync with the persisted theme; in 'system' mode
@@ -126,7 +129,7 @@
 	// snapshots then hold real pixels and the maps page transitions like any
 	// other route.
 	const MAPS_ROUTE = '/weather/maps';
-	const onMapsPage = () => routePath(get(page).url.pathname).startsWith(MAPS_ROUTE);
+	const onMapsPage = () => routePath(page.url.pathname).startsWith(MAPS_ROUTE);
 
 	let loadingOverlay = $state(false);
 	let overlayCeilingTimer = 0;
@@ -253,6 +256,10 @@
 	}
 
 	onNavigate(async (navigation) => {
+		// Mirroring UI state into the query string (url-state.ts) is a shallow
+		// goto that stays on the page: nothing to load, nothing to transition.
+		if (navigation.shallow) return;
+
 		const pending =
 			PENDING_ROUTES.has(navigation.to?.route?.id ?? '') && !landsOnCurrentPage(navigation);
 		// Either way the flag is set explicitly: leaving a page that never resolved
@@ -298,6 +305,9 @@
 	let mainEl = $state<HTMLElement | null>(null);
 
 	afterNavigate((navigation) => {
+		// a shallow goto only rewrote the query string; the page did not change
+		if (navigation.shallow) return;
+
 		// The departure snapshot (if any) is taken by now, so the maps cover has
 		// done its job; lowering it here also means a later visit to the maps page
 		// starts from its own boot cover rather than a stuck one.
@@ -312,21 +322,13 @@
 	});
 
 	// the maps page embeds a full-bleed map: no padding, no scrolling
-	let fullBleed = $derived(routePath($page.url.pathname).startsWith('/weather/maps'));
+	let fullBleed = $derived(routePath(page.url.pathname).startsWith('/weather/maps'));
 
 	let sidebarCollapsed = $state(false);
 	let mobileMenuOpen = $state(false);
 
 	const toggleSidebar = () => {
 		sidebarCollapsed = !sidebarCollapsed;
-	};
-
-	const toggleMobileMenu = () => {
-		mobileMenuOpen = !mobileMenuOpen;
-	};
-
-	const closeMobileMenu = () => {
-		mobileMenuOpen = false;
 	};
 </script>
 
@@ -394,28 +396,13 @@
 		<WeatherNav collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
 	</div>
 
-	<!-- Mobile overlay -->
-	{#if mobileMenuOpen}
-		<div class="fixed inset-0 z-50 md:hidden" role="presentation">
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div
-				class="absolute inset-0 bg-black/30"
-				transition:fade={{ duration: 150 }}
-				onclick={closeMobileMenu}
-				onkeydown={closeMobileMenu}
-			></div>
-			<div
-				class="mobile-more-sheet absolute right-0 bottom-0 left-0 z-1 shadow-2xl"
-				transition:fly={{ y: 240, duration: 220, opacity: 1 }}
-			>
-				<WeatherNav collapsed={false} onMobileClose={closeMobileMenu} />
-			</div>
-		</div>
-	{/if}
-
 	<!-- Main area: topbar + content -->
 	<div class="flex min-w-0 flex-1 flex-col h-full">
-		<Header />
+		<!-- Maps needs every available pixel for the map, so it deliberately omits
+		     the location header and the settings control that belongs to it. -->
+		{#if !fullBleed}
+			<Header />
+		{/if}
 
 		<!-- The padding stays on <main> itself: the day strip sticks with a
 		     negative offset that exactly cancels it, so moving it to an inner
@@ -443,7 +430,10 @@
 				</div>
 			{/if}
 		</main>
-		<MobileBottomNav onMoreToggle={toggleMobileMenu} moreOpen={mobileMenuOpen} />
+		<Dialog.Root bind:open={mobileMenuOpen}>
+			<MobileMoreSheet onClose={() => (mobileMenuOpen = false)} />
+			<MobileBottomNav moreOpen={mobileMenuOpen} />
+		</Dialog.Root>
 	</div>
 </div>
 
@@ -457,11 +447,6 @@
 
 		.mobile-nav-clearance {
 			padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
-		}
-
-		.mobile-more-sheet {
-			height: min(78dvh, 42rem);
-			padding-bottom: env(safe-area-inset-bottom, 0px);
 		}
 	}
 </style>

@@ -3,23 +3,30 @@
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
-	import { reportPageReady } from '$lib/stores/page-transition.svelte';
-	import { setActiveLocation, storedSeasonalModel, storedUnits } from '$lib/stores/settings';
+	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
+	import {
+		requestTimezone,
+		setActiveLocation,
+		storedSeasonalModel,
+		storedTimezone,
+		storedUnits
+	} from '#lib/stores/settings.js';
 
-	import { skeletonOut } from '$lib/utils/skeleton-fade';
+	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 
-	import { Label } from '$lib/components/ui/label';
-	import { Switch } from '$lib/components/ui/switch';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 
-	import { ChartContainer, ChartToolbar } from '$lib/components/charts';
+	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
+	import LocationMetadata from '#lib/components/location-metadata.svelte';
 
-	import * as m from '$lib/paraglide/messages';
+	import * as m from '#lib/paraglide/messages.js';
 	import {
 		type ClimateNormals,
 		type SeasonalForecastResult,
 		fetchClimateNormals,
 		fetchSeasonalForecast
-	} from '$lib/services/weather';
+	} from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { defaultParameters, seasonalModelGroups } from '../../options';
@@ -29,7 +36,7 @@
 	import SeasonalMonths from './SeasonalMonths.svelte';
 	import { buildMonthOutlooks, sliceSeasonal } from './outlook';
 
-	import type { CanvasChart } from '$lib/charts';
+	import type { CanvasChart } from '#lib/charts/index.js';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -111,7 +118,7 @@
 			temperature_unit: tempUnit as 'celsius' | 'fahrenheit',
 			wind_speed_unit: params.wind_speed_unit as 'kmh' | 'ms' | 'mph' | 'kn',
 			precipitation_unit: precipUnit as 'mm' | 'inch',
-			timezone: loc.timezone
+			timezone: requestTimezone(loc, $storedTimezone)
 		})
 			.then((r) => {
 				if (version !== requestVersion) return;
@@ -181,52 +188,11 @@
 	);
 </script>
 
-<svelte:head>
-	<title>Drizz.li | {m.page_seasonal_subtitle()}</title>
-	<meta
-		name="description"
-		content="Multi-month seasonal outlook: monthly temperature and precipitation trends against the 1991-2020 climate normal"
-	/>
-</svelte:head>
+<LocationMetadata {location} view="seasonal" />
 
-<!-- the range buttons ride in the layout's location row (see weather/+layout) -->
+<!-- Only model selection belongs beside the forecast title. -->
 {#snippet heroActions()}
-	<!-- Out of flow on lg+ (the hero row is `relative`), same as the week, 14-day
-	     and archive pages: the controls then cannot move the heading when they
-	     change size. -->
-	<div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-		<!-- Range buttons reslice the already-fetched horizon (no refetch). While a
-		     forecast is on its way they stay mounted but invisible, because
-		     mounting them on arrival re-flowed the row and nudged the heading.
-		     The exception is below sm, where the group is a full-width row of its
-		     own and the gap would be reserved for nothing. -->
-		<div
-			class="flex w-full gap-1 rounded-lg border border-border bg-card p-1 sm:w-auto {result
-				? ''
-				: 'hidden sm:flex sm:invisible'}"
-			role="group"
-			aria-label={m.seasonal_range_aria()}
-			aria-hidden={!result}
-		>
-			{#each RANGES as range, i (range.label)}
-				{@const disabled = !result || (range.days !== Infinity && range.days > horizonDays)}
-				<button
-					type="button"
-					class="flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:flex-none {rangeIndex ===
-					i
-						? 'bg-primary text-primary-foreground'
-						: 'text-muted-foreground hover:bg-muted hover:text-foreground'} {disabled
-						? 'cursor-not-allowed opacity-40'
-						: ''}"
-					aria-pressed={rangeIndex === i}
-					{disabled}
-					tabindex={result ? undefined : -1}
-					onclick={() => (rangeIndex = i)}
-				>
-					{range.label}
-				</button>
-			{/each}
-		</div>
+	<div class="flex min-w-0 max-w-full flex-wrap items-center gap-3">
 		<ModelSelector
 			selectedModel={seasonalModel}
 			groups={seasonalModelGroups}
@@ -258,9 +224,6 @@
 		{m.seasonal_explainer_before()}
 		<strong class="font-semibold text-foreground">{m.seasonal_explainer_strong()}</strong>
 		{m.seasonal_explainer_after()}
-		{#if lastDayLabel}
-			{m.seasonal_runs_to({ date: lastDayLabel })}
-		{/if}
 	</p>
 </div>
 
@@ -275,6 +238,36 @@
 <!-- `relative` anchors the placeholder while it fades out over the real
      outlook rather than holding its own slot in the layout (skeletonOut). -->
 <div class="relative">
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+		<p class="text-xs text-muted-foreground">
+			{#if lastDayLabel}{m.seasonal_runs_to({ date: lastDayLabel })}{/if}
+		</p>
+		<!-- The range controls the monthly summaries and charts below. -->
+		<div
+			class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-muted p-0.5"
+			role="group"
+			aria-label={m.seasonal_range_aria()}
+		>
+			{#each RANGES as range, i (range.label)}
+				{@const disabled = !result || (range.days !== Infinity && range.days > horizonDays)}
+				<button
+					type="button"
+					class="flex-1 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:flex-none {rangeIndex ===
+					i
+						? 'bg-background text-foreground shadow-sm'
+						: 'text-muted-foreground hover:bg-background/60 hover:text-foreground'} {disabled
+						? 'cursor-not-allowed opacity-40'
+						: ''}"
+					aria-pressed={rangeIndex === i}
+					{disabled}
+					tabindex={result ? undefined : -1}
+					onclick={() => (rangeIndex = i)}
+				>
+					{range.label}
+				</button>
+			{/each}
+		</div>
+	</div>
 	{#if visible && months.length > 0}
 		<SeasonalMonths {months} units={params} {normals} />
 
@@ -294,9 +287,9 @@
 				{#snippet controls()}
 					<div class="flex items-center gap-2">
 						<Switch id="show_legend" name="Show legend" bind:checked={showLegend} />
-						<Label for="show_legend" class="cursor-pointer text-base leading-none"
-							>{m.legend_show()}</Label
-						>
+						<Label for="show_legend" class="cursor-pointer text-base leading-none">
+							{m.legend_show()}
+						</Label>
 					</div>
 				{/snippet}
 			</ChartToolbar>
