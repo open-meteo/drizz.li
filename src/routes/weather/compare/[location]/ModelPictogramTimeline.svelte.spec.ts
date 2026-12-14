@@ -28,8 +28,7 @@ async function renderTimeline(width: number, stormHour: number) {
 				}
 			}
 		],
-		sunrise: [],
-		sunset: [],
+		daylightBands: [],
 		plotInsetLeft: 34,
 		plotInsetRight: TIMELINE_EDGE_INSET,
 		showModelNames: false,

@@ -780,8 +780,7 @@
 			timestamps={fetchedData.result.timestamps}
 			models={fetchedData.result.models}
 			modelOrder={fetchedData.selection.models}
-			sunrise={fetchedData.result.sunrise}
-			sunset={fetchedData.result.sunset}
+			daylightBands={fetchedData.result.daylightBands}
 			timezone={fetchedData.result.timezone}
 			group={CHART_GROUP}
 			plotInsetLeft={comparisonPlotInsetLeft}

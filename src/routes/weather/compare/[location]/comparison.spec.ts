@@ -11,6 +11,7 @@ import {
 	timelineConditions,
 	timelineIntervals,
 	timelineTileSize,
+	useDayIcon,
 	validDirectionValues
 } from './comparison';
 
@@ -92,6 +93,29 @@ describe('timelineConditions', () => {
 	});
 });
 
+describe('timeline day and night icons', () => {
+	const hour = 3600;
+	const winter = [{ start: 8 * hour + 900, end: 16 * hour + 900 }];
+
+	it('uses the forecast timestamp at hourly resolution, including sunrise but excluding sunset', () => {
+		expect(useDayIcon(8 * hour, 9 * hour, winter)).toBe(true);
+		expect(useDayIcon(15 * hour + 900, 16 * hour + 900, winter)).toBe(false);
+	});
+
+	it('counts exact daylight overlap and favours day on a tie', () => {
+		expect(useDayIcon(6 * hour, 10 * hour, winter)).toBe(false);
+		expect(useDayIcon(14 * hour, 18 * hour, winter)).toBe(true);
+		expect(useDayIcon(14 * hour + 900, 18 * hour + 900, winter)).toBe(true);
+	});
+
+	it('uses day for both winter half-days and a full day, but respects shorter night intervals', () => {
+		expect(useDayIcon(0, 12 * hour, winter)).toBe(true);
+		expect(useDayIcon(12 * hour, 24 * hour, winter)).toBe(true);
+		expect(useDayIcon(0, 24 * hour, winter)).toBe(true);
+		expect(useDayIcon(17 * hour, 23 * hour, winter)).toBe(false);
+	});
+});
+
 describe('timeline geometry', () => {
 	const hours = Array.from({ length: 168 }, (_, i) => ({
 		time: i * 3600,
@@ -101,16 +125,12 @@ describe('timeline geometry', () => {
 	it('anchors local marks even when the forecast starts between them', () => {
 		const points = timelineIntervals(hours.slice(5, 17), 8);
 		expect(points.map(({ hour }) => hour)).toEqual(['08', '16']);
-		expect(points[1]).toMatchObject({ startTime: 8 * 3600, time: 16 * 3600, iconTime: 12 * 3600 });
+		expect(points[1]).toMatchObject({ startTime: 8 * 3600, time: 16 * 3600 });
 	});
 
-	it('uses the actual timestamp at hourly zoom', () => {
-		expect(timelineIntervals(hours, 1).every((point) => point.iconTime === point.time)).toBe(true);
-	});
-
-	it('closes the final partial day once and uses its actual midpoint', () => {
+	it('closes the final partial day once', () => {
 		const points = timelineIntervals(hours, 24);
-		expect(points.at(-1)).toMatchObject({ start: 144, index: 167, iconTime: 155.5 * 3600 });
+		expect(points.at(-1)).toMatchObject({ start: 144, index: 167 });
 		expect(timelineIntervals(hours.slice(0, 145), 24)).toHaveLength(7);
 	});
 

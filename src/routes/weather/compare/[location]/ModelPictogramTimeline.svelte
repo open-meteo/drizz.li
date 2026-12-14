@@ -4,6 +4,7 @@
 	import { formatZoned, isSameDayInZone } from '#lib/utils/date.js';
 
 	import {
+		type DaylightBand,
 		groupHover,
 		groupRange,
 		registerGroupMember,
@@ -20,7 +21,8 @@
 		modelLabel,
 		timelineConditions,
 		timelineIntervals,
-		timelineTileSize
+		timelineTileSize,
+		useDayIcon
 	} from './comparison';
 
 	import type { ModelSeriesData } from '#lib/services/weather.js';
@@ -29,8 +31,7 @@
 		timestamps: number[];
 		models: ModelSeriesData[];
 		modelOrder: string[];
-		sunrise: number[];
-		sunset: number[];
+		daylightBands: DaylightBand[];
 		timezone: string;
 		group: string;
 		plotInsetLeft: number;
@@ -61,8 +62,7 @@
 		timestamps,
 		models,
 		modelOrder,
-		sunrise,
-		sunset,
+		daylightBands,
 		timezone,
 		group,
 		plotInsetLeft,
@@ -151,15 +151,6 @@
 		return low;
 	}
 
-	function isDaytime(time: number): boolean {
-		for (let i = 0; i < sunrise.length; i++) {
-			if (time >= sunrise[i] && time < sunset[i]) return true;
-			const nextSunrise = sunrise[i + 1] ?? Infinity;
-			if (time >= sunset[i] && time < nextSunrise) return false;
-		}
-		return sunrise.length === 0 || time >= sunrise[0];
-	}
-
 	// Cache local calendar fields across pans. Midnight and the first visible
 	// sample rarely coincide, so day headings use their own bounds.
 	let hours = $derived(
@@ -195,8 +186,8 @@
 	// Prepare each model's conditions once per interval. Panning only changes
 	// the positions of these columns, shared by the tooltip, canvas and PNG.
 	let columns = $derived(
-		timelineIntervals(hours, sampleStepHours).map(({ start, index, iconTime, ...interval }) => {
-			const daytime = isDaytime(iconTime);
+		timelineIntervals(hours, sampleStepHours).map(({ start, index, ...interval }) => {
+			const daytime = useDayIcon(interval.startTime, interval.time, daylightBands);
 			const tiles = displayModels.map((model) => {
 				const conditions = timelineConditions(model, start, index);
 				return conditions && { ...conditions, name: getWeatherIconName(conditions.code, daytime) };
@@ -218,9 +209,9 @@
 
 	let sunlightSegments = $derived.by((): SunlightSegment[] => {
 		const segments: SunlightSegment[] = [];
-		for (let index = 0; index < sunrise.length; index++) {
-			const start = Math.max(viewStart, sunrise[index]);
-			const end = Math.min(viewEnd, sunset[index] ?? sunrise[index]);
+		for (const band of daylightBands) {
+			const start = Math.max(viewStart, band.start);
+			const end = Math.min(viewEnd, band.end);
 			if (end <= start) continue;
 			segments.push({ x1: xForTime(start), x2: xForTime(end) });
 		}

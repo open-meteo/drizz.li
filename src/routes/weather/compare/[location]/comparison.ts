@@ -1,6 +1,7 @@
 import { findModel, models as modelOptions } from '../../options';
 import { aggregateWeatherCode, hasWeatherIcon } from '../../utils/weather-codes';
 
+import type { DaylightBand } from '#lib/charts/index.js';
 import type { ModelSeriesData } from '#lib/services/weather.js';
 
 // Reserve half a square tile plus one pixel at the shared chart edge.
@@ -147,11 +148,25 @@ export function timelineIntervals(hours: readonly { time: number; hour: string }
 		}
 		const start = previous < 0 ? Math.max(-1, index - step) : previous;
 		const startTime = hours[start]?.time ?? hours[0].time - 3600;
-		const iconTime = step === 1 ? time : (startTime + time) / 2;
-		intervals.push({ index, start, time, startTime, hour, iconTime });
+		intervals.push({ index, start, time, startTime, hour });
 		previous = index;
 	}
 	return intervals;
+}
+
+/** Times are epoch seconds. Use the actual span, including partial forecast intervals. */
+export function useDayIcon(from: number, to: number, bands: readonly DaylightBand[]): boolean {
+	const duration = to - from;
+	// Long summaries use a consistent symbol across seasons. The daylight strip
+	// still shows the actual sunrise and sunset.
+	if (duration >= 12 * 3600 || bands.length === 0) return true;
+	if (duration <= 3600) return bands.some(({ start, end }) => start <= to && to < end);
+
+	let daylight = 0;
+	for (const { start, end } of bands) {
+		daylight += Math.max(0, Math.min(to, end) - Math.max(from, start));
+	}
+	return daylight >= duration / 2;
 }
 
 /** Fit each tile between its neighbours, even across DST or a partial final interval. */
