@@ -1074,6 +1074,32 @@ export async function fetchMarineForecast(
 	};
 }
 
+/**
+ * Whether the marine API has waves at each of the given points, asked in one
+ * request. A point counts when the API answers it with values instead of NaN,
+ * which is the test the marine page applies to its own location; how far from
+ * the shore that still holds is the API's call, and it differs per wave model.
+ */
+export async function fetchWaveCoverage(
+	points: { latitude: number; longitude: number }[],
+	model?: string
+): Promise<boolean[]> {
+	if (points.length === 0) return [];
+	const params: Record<string, string> = {
+		latitude: points.map((point) => point.latitude).join(','),
+		longitude: points.map((point) => point.longitude).join(','),
+		hourly: 'wave_height',
+		forecast_days: '1'
+	};
+	if (model && model !== 'best_match') params.models = model;
+
+	const responses = await fetchWeatherApi(MARINE_URL, params);
+	return points.map((_, i) => {
+		const waves = responses[i]?.hourly()?.variables(0);
+		return waves != null && getValues(waves).some((value) => Number.isFinite(value));
+	});
+}
+
 // ─── Historical (Archive) Types ─────────────────────────────────────────────
 
 export interface HistoricalDailyData {

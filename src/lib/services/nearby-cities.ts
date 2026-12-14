@@ -155,3 +155,30 @@ export async function findNearbyCities(
 
 	return best.sort((a, b) => a.distanceKm - b.distanceKm);
 }
+
+/**
+ * Every city of at least `minPopulation` around a point, nearest first.
+ *
+ * The tile is what bounds the search: it holds towns of any size out to 400 km
+ * and only cities above 300k from there to 1500 km, so a lower threshold adds
+ * the smaller places nearby and nothing further out.
+ */
+export async function findCitiesByDistance(
+	latitude: number,
+	longitude: number,
+	minPopulation: number
+): Promise<NearbyCity[]> {
+	const rows = await loadTile(tileKey(latitude, longitude));
+	return rows
+		.filter(([, , , , , popK]) => popK * 1000 >= minPopulation)
+		.map(([id, name, countryCode, lat, lon, popK]) => ({
+			id,
+			name,
+			countryCode,
+			latitude: lat,
+			longitude: lon,
+			population: popK * 1000,
+			distanceKm: distanceKm(latitude, longitude, lat, lon)
+		}))
+		.sort((a, b) => a.distanceKm - b.distanceKm);
+}
