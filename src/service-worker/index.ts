@@ -60,8 +60,23 @@ const WEATHER_HOSTS = new Set([
 	'ensemble-api.open-meteo.com',
 	'archive-api.open-meteo.com',
 	'seasonal-api.open-meteo.com',
+	'air-quality-api.open-meteo.com',
+	'marine-api.open-meteo.com',
 	'geocoding-api.open-meteo.com'
 ]);
+
+// The host answers /404.html with a redirect to /404, and a response that
+// arrived through a redirect cannot answer a navigation: the browser refuses
+// it. The fallback is therefore stored as a copy without that history.
+async function fetchFallback(): Promise<Response> {
+	const response = await fetch(SPA_FALLBACK);
+	if (!response.ok) throw new Error(`Fallback request failed (${response.status})`);
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers: response.headers
+	});
+}
 
 async function trimCache(name: string, maximum: number): Promise<void> {
 	const cache = await caches.open(name);
@@ -86,7 +101,7 @@ worker.addEventListener('install', (event) => {
 			await cache.addAll(SHELL);
 			// SvelteKit's generated 404 document boots the SPA without redirecting away
 			// from the requested location route.
-			await cache.add(SPA_FALLBACK);
+			await cache.put(SPA_FALLBACK, await fetchFallback());
 		})
 	);
 });

@@ -197,6 +197,47 @@ describe('service worker', () => {
 		await Promise.all(event.waitUntil.mock.calls.map(([work]) => work));
 	});
 
+	it('stores the fallback as a response that can answer a navigation', async () => {
+		// what the host returns for /404.html: the document behind a redirect
+		const redirected = new Response('<html></html>', { headers: { 'x-test': 'kept' } });
+		Object.defineProperty(redirected, 'redirected', { value: true });
+		vi.mocked(fetch).mockResolvedValue(redirected);
+		const event = fetchEvent('/');
+
+		listeners.get('install')!(event);
+		await Promise.all(event.waitUntil.mock.calls.map(([work]) => work));
+
+		const [key, stored] = cache.put.mock.calls[0] as [string, Response];
+		expect(key).toBe('/404.html');
+		expect(stored.redirected).toBe(false);
+		expect(stored.headers.get('x-test')).toBe('kept');
+		expect(await stored.text()).toBe('<html></html>');
+	});
+
+	it('does not install when the fallback is missing', async () => {
+		vi.mocked(fetch).mockResolvedValue(new Response('', { status: 500 }));
+		const event = fetchEvent('/');
+
+		listeners.get('install')!(event);
+
+		await expect(event.waitUntil.mock.calls[0][0]).rejects.toThrow('Fallback request failed');
+		expect(cache.put).not.toHaveBeenCalled();
+	});
+
+	it.each(['air-quality-api.open-meteo.com', 'marine-api.open-meteo.com'])(
+		'keeps responses from %s for offline use',
+		async (host) => {
+			vi.mocked(fetch).mockResolvedValue(new Response('data'));
+			const event = fetchEvent(`https://${host}/v1/forecast?latitude=52.52&longitude=13.41`);
+
+			listeners.get('fetch')!(event);
+			await event.respondWith.mock.calls[0][0];
+
+			expect(caches.open).toHaveBeenCalledWith('drizzli-weather-v1');
+			expect(cache.put).toHaveBeenCalledOnce();
+		}
+	);
+
 	it('installs in development without requesting the build-only fallback', () => {
 		vi.stubEnv('DEV', true);
 		const event = fetchEvent('/');
