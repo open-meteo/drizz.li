@@ -7,9 +7,11 @@
 
 	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
 	import {
+		defaultAirQualityLayout,
 		requestTimezone,
 		setActiveLocation,
 		storedAirQualityDomain,
+		storedAirQualityLayout,
 		storedTimezone
 	} from '#lib/stores/settings.js';
 
@@ -18,21 +20,22 @@
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
-	import { Label } from '#lib/components/ui/label/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
-
 	import HourGrid from '#lib/components/charts/HourGrid.svelte';
-	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
+	import { ChartContainer } from '#lib/components/charts/index.js';
 
-	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '#lib/charts/index.js';
+	import { CanvasChart } from '#lib/charts/index.js';
+	import { buildPanel } from '#lib/charts/panels.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import { type AirQualityResult, fetchAirQuality } from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { airQualityDomainGroups } from '../../options';
+	import ChartCustomizer from '../../week/[location]/ChartCustomizer.svelte';
+	import MeteogramControls from '../../week/[location]/MeteogramControls.svelte';
 	import ModelSelector from '../../week/[location]/ModelSelector.svelte';
 	import AirQualityNow, { type PollutantReading } from './AirQualityNow.svelte';
-	import { type AqiBand, EUROPEAN_AQI, US_AQI, aqiBand } from './aqi';
+	import { EUROPEAN_AQI, US_AQI, aqiBand } from './aqi';
+	import { AIR_QUALITY_VARIABLES, AIR_QUALITY_VARIABLE_BY_KEY } from './variables';
 
 	import type { PageData } from './$types';
 
@@ -40,11 +43,12 @@
 
 	// ─── Display State (does NOT trigger data re-fetch) ─────────────────────────
 
-	let showLegend = $state(true);
+	let customizerOpen = $state(false);
 
 	// ─── Data Fetch State ───────────────────────────────────────────────────────
 
-	let chartComponents: CanvasChart[] = $state([]);
+	// charts persist across refetches; entries are null while unmounted
+	let chartComponents: (CanvasChart | null)[] = $state([]);
 	let mounted = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
@@ -67,68 +71,6 @@
 
 	const DEFAULT_DOMAIN = 'auto';
 
-	// The charts, grouped by what reads well on one y-scale. Pollen only has
-	// data in Europe during pollen season; the chart is dropped when every
-	// species comes back empty.
-	const CHART_SPECS: {
-		title: string;
-		subtitle?: string;
-		vars: [string, string][];
-		unit?: string;
-		yMin?: number;
-		/** Index scale the line and its fill are coloured by. */
-		scale?: AqiBand[];
-	}[] = [
-		{
-			title: 'European AQI',
-			subtitle: 'European Air Quality Index · 0-20 good, above 100 extremely poor',
-			vars: [['european_aqi', 'European AQI']],
-			unit: 'AQI',
-			yMin: 0,
-			scale: EUROPEAN_AQI
-		},
-		{
-			title: 'US AQI',
-			subtitle: 'United States Air Quality Index · 0-50 good, above 300 hazardous',
-			vars: [['us_aqi', 'US AQI']],
-			unit: 'AQI',
-			yMin: 0,
-			scale: US_AQI
-		},
-		{
-			title: 'Particulate matter',
-			vars: [
-				['pm10', 'PM10'],
-				['pm2_5', 'PM2.5'],
-				['dust', 'Dust']
-			]
-		},
-		{
-			title: 'Ozone · NO₂ · SO₂',
-			vars: [
-				['ozone', 'Ozone'],
-				['nitrogen_dioxide', 'NO₂'],
-				['sulphur_dioxide', 'SO₂']
-			]
-		},
-		{
-			title: 'Carbon monoxide',
-			vars: [['carbon_monoxide', 'CO']]
-		},
-		{
-			title: 'Pollen',
-			subtitle: 'Europe only, during pollen season',
-			vars: [
-				['alder_pollen', 'Alder'],
-				['birch_pollen', 'Birch'],
-				['grass_pollen', 'Grass'],
-				['mugwort_pollen', 'Mugwort'],
-				['olive_pollen', 'Olive'],
-				['ragweed_pollen', 'Ragweed']
-			]
-		}
-	];
-
 	// The pollutants behind the European index, each with the sub-index the API
 	// derives for it, so the current readings share one scale.
 	const POLLUTANTS: { name: string; variable: string; index: string }[] = [
@@ -139,8 +81,10 @@
 		{ name: 'SO₂', variable: 'sulphur_dioxide', index: 'european_aqi_sulphur_dioxide' }
 	];
 
+	// Everything a chart can hold is fetched, whatever the layout shows, so
+	// rearranging the charts never waits on the network.
 	const HOURLY_VARS = [
-		...CHART_SPECS.flatMap((spec) => spec.vars.map(([name]) => name)),
+		...AIR_QUALITY_VARIABLES.map((variable) => variable.key),
 		...POLLUTANTS.map((pollutant) => pollutant.index)
 	];
 
@@ -162,9 +106,6 @@
 		if (!mounted || !domain) return;
 		syncSearchParams({ domain: unlessDefault(domain, DEFAULT_DOMAIN) });
 	});
-
-	// components persist across refetches; entries are null while unmounted
-	let liveCharts = $derived(chartComponents.filter((chart) => chart != null));
 
 	// ─── Data Fetching (only when the domain changes) ───────────────────────────
 
@@ -261,69 +202,25 @@
 		return null;
 	});
 
-	interface ChartDef {
-		title?: string;
-		subtitle?: string;
-		unit: string;
-		showCredit: boolean;
-		series: ChartSeries[];
-		yMin?: number;
-	}
+	// ─── Chart Building ─────────────────────────────────────────────────────────
 
-	// Hours or variables the chosen domain does not cover come back as NaN;
-	// null breaks the line there instead of plotting a bogus zero.
-	const clean = (values: number[]): (number | null)[] =>
-		values.map((v) => (Number.isFinite(v) ? v : null));
-
-	let chartDefs = $derived.by((): ChartDef[] => {
-		if (!fetchedData) return [];
-
-		const defs: ChartDef[] = [];
-
-		for (const spec of CHART_SPECS) {
-			const series: ChartSeries[] = [];
-			let unit = spec.unit ?? '';
-
-			for (const [si, [varName, label]] of spec.vars.entries()) {
-				const varData = fetchedData.variables[varName];
-				if (!varData) continue;
-				const values = clean(varData.values);
-				// a variable without any data (pollen outside Europe) is dropped
-				if (!values.some((v) => v != null)) continue;
-				if (!spec.unit && varData.unit) unit = varData.unit;
-				const scale = spec.scale;
-				series.push({
-					name: label,
-					type: 'line',
-					color: SERIES_COLORS[si % SERIES_COLORS.length],
-					data: values,
-					width: 2,
-					// the band colours span pale cyan to dark purple, so the line needs
-					// the halo to stay visible on either theme
-					...(scale && {
-						segmentColor: (v: number) => aqiBand(scale, v).color,
-						gradientFill: true,
-						outline: true
-					}),
-					format: (v) => `${v.toFixed(1)} ${unit}`.trim()
-				});
-			}
-
-			if (series.length === 0) continue;
-
-			defs.push({
-				title: spec.title,
-				subtitle: spec.subtitle ?? (unit ? `hourly values (${unit})` : undefined),
-				unit,
-				showCredit: false,
-				series,
-				yMin: spec.yMin
-			});
-		}
-
-		if (defs.length > 0) defs[defs.length - 1].showCredit = true;
-		return defs;
+	// One chart per panel of the visitor's layout that has data to show.
+	let panels = $derived.by(() => {
+		const variables = fetchedData?.variables;
+		if (!variables) return [];
+		return $storedAirQualityLayout.flatMap((panel) => {
+			const def = buildPanel(panel.variables, AIR_QUALITY_VARIABLE_BY_KEY, variables);
+			return def ? [{ id: panel.id, def }] : [];
+		});
 	});
+
+	// each mounted chart paired with its panel title, so the export is labelled
+	let liveCharts = $derived(
+		panels.flatMap((panel, i) => {
+			const chart = chartComponents[i];
+			return chart ? [{ chart, title: panel.def.title }] : [];
+		})
+	);
 </script>
 
 <!-- the domain picker rides in the layout's location row (see weather/+layout) -->
@@ -373,32 +270,60 @@
 	</div>
 {/if}
 
+{#if fetchedData}
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+		<h3 class="text-lg font-bold">{m.meteograms_heading()}</h3>
+		<MeteogramControls
+			charts={liveCharts}
+			group={CHART_GROUP}
+			timestamps={timestampsSec}
+			timezone={fetchedData.timezone}
+			fileName="air-quality"
+			onCustomize={() => (customizerOpen = true)}
+		/>
+	</div>
+{/if}
+
 <!-- `relative` lets the placeholder dissolve over the finished charts (skeletonOut) -->
 <div class="relative">
-	{#if fetchedData}
+	{#if fetchedData && panels.length === 0}
+		<div
+			class="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground"
+		>
+			{m.meteograms_none_before()}
+			<button
+				class="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline"
+				onclick={() => (customizerOpen = true)}
+			>
+				{m.meteograms_none_action()}
+			</button>.
+		</div>
+	{:else if fetchedData}
 		<!-- full-bleed graphs until lg / contained card on lg+; titles stay within
 		     the page margins (padded), the graphs bleed to the edges -->
 		<div class="-mx-3 border-y border-border/70 bg-card shadow-sm lg:mx-0 lg:rounded-2xl lg:border">
-			{#each chartDefs as def, i (i)}
+			{#each panels as panel, i (panel.id)}
 				<div class="px-0 pt-1.5 pb-1 lg:px-4 lg:pb-3 {i > 0 ? 'border-t border-border/50' : ''}">
 					<div class="mb-1 px-3 lg:px-0">
-						<h4 class="text-sm font-bold tracking-tight">{def.title}</h4>
-						{#if def.subtitle}
-							<p class="text-xs text-muted-foreground">{def.subtitle}</p>
-						{/if}
+						<h4 class="truncate text-sm font-bold tracking-tight">
+							<span class="hidden lg:inline">{panel.def.title}</span>
+							<span class="lg:hidden">{panel.def.titleShort}</span>
+						</h4>
 					</div>
 					<ChartContainer {loading} chartCount={1} chartHeight={300} minWidth={520} bleed={false}>
 						<CanvasChart
 							bind:this={chartComponents[i]}
 							timestamps={timestampsSec}
 							timezone={fetchedData.timezone}
-							series={def.series}
+							series={panel.def.series}
 							bands={fetchedData.daylightBands}
-							unit={def.unit}
-							showCredit={def.showCredit}
-							zeroBaseLeft={true}
-							yMin={def.yMin}
-							{showLegend}
+							unit={panel.def.unit}
+							unitRight={panel.def.unitRight}
+							showCredit={i === panels.length - 1}
+							zeroBaseLeft={panel.def.zeroBaseLeft}
+							yMin={panel.def.zeroBaseLeft ? 0 : undefined}
+							yMinRight={panel.def.zeroBaseRight ? 0 : undefined}
+							showLegend
 							height={300}
 							group={CHART_GROUP}
 						/>
@@ -414,17 +339,10 @@
 	{/if}
 </div>
 
-<!-- ─── Toolbar: Controls + Download ───────────────────────────────────────── -->
-
-<div class="mt-6 md:mt-10">
-	<ChartToolbar charts={liveCharts} fileName="air-quality">
-		{#snippet controls()}
-			<div class="flex items-center gap-2">
-				<Switch id="show_legend" name="Show legend" bind:checked={showLegend} />
-				<Label for="show_legend" class="cursor-pointer text-base leading-none"
-					>{m.legend_show()}</Label
-				>
-			</div>
-		{/snippet}
-	</ChartToolbar>
-</div>
+<ChartCustomizer
+	open={customizerOpen}
+	onClose={() => (customizerOpen = false)}
+	variables={AIR_QUALITY_VARIABLES}
+	layout={storedAirQualityLayout}
+	defaultLayout={defaultAirQualityLayout}
+/>
