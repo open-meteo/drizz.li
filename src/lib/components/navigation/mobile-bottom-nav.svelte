@@ -48,9 +48,14 @@
 	const isActive = (url: string) => currentPath === url || currentPath.startsWith(`${url}/`);
 	let moreActive = $derived(
 		moreOpen ||
-			['/weather/air-quality', '/weather/seasonal', '/weather/historical', '/about', '/legal'].some(
-				(path) => currentPath.startsWith(path)
-			)
+			[
+				'/weather/air-quality',
+				'/weather/marine',
+				'/weather/seasonal',
+				'/weather/historical',
+				'/about',
+				'/legal'
+			].some((path) => currentPath.startsWith(path))
 	);
 </script>
 
