@@ -238,25 +238,21 @@
 		{/if}
 		PNG
 	</button>
-	<!-- Kept last so toggling it wraps onto a new line instead of shifting
-	     the other controls (no layout shift on mobile). -->
-	{#if zoomActive}
-		<button
-			type="button"
-			class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
-			onclick={resetZoom}
-		>
-			<svg
-				class="h-3.5 w-3.5"
-				fill="none"
-				stroke="currentColor"
-				viewBox="0 0 24 24"
-				stroke-width="2"
-			>
-				<path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6" />
-				<path stroke-linecap="round" d="M20 10a8 8 0 0 0-14-4M4 14a8 8 0 0 0 14 4" />
-			</svg>
-			{m.reset_zoom()}
-		</button>
-	{/if}
+	<!-- Always in the row, only disabled while there is no zoom to reset: a
+	     button that comes and goes pushes the other controls aside, or the
+	     charts down where it has to wrap. On phones it is the icon alone, so
+	     it fits beside the PNG button in every language. -->
+	<button
+		type="button"
+		class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-default disabled:border-border disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-50 max-md:py-1.5"
+		disabled={!zoomActive}
+		title={m.reset_zoom()}
+		onclick={resetZoom}
+	>
+		<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+			<path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6" />
+			<path stroke-linecap="round" d="M20 10a8 8 0 0 0-14-4M4 14a8 8 0 0 0 14 4" />
+		</svg>
+		<span class="max-md:sr-only">{m.reset_zoom()}</span>
+	</button>
 </div>
