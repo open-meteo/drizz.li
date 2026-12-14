@@ -166,8 +166,8 @@ function modeWithHighTiebreak(codes: number[], preferLower = false): number {
 	return best;
 }
 
-/** Aggregates one daypart's hourly codes into a single representative code. */
-function daypartCode(codes: number[]): number | null {
+/** Aggregates an interval's hourly codes into a single representative code. */
+export function aggregateWeatherCode(codes: number[]): number | null {
 	const hours = codes.filter((c) => Number.isFinite(c));
 	const n = hours.length;
 	if (n === 0) return null;
@@ -229,8 +229,8 @@ export function computeDayNightWeatherCodes(
 			if (t >= rise && t < set) dayCodes.push(hourlyWeatherCodes[h]);
 			else if (t >= set && t < nightEnd) nightCodes.push(hourlyWeatherCodes[h]);
 		}
-		day[i] = daypartCode(dayCodes);
-		night[i] = daypartCode(nightCodes);
+		day[i] = aggregateWeatherCode(dayCodes);
+		night[i] = aggregateWeatherCode(nightCodes);
 	}
 	return { day, night };
 }

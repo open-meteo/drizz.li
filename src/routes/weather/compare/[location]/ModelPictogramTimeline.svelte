@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 
-	import { formatZoned } from '#lib/utils/date.js';
+	import { formatZoned, isSameDayInZone } from '#lib/utils/date.js';
 
 	import {
 		groupHover,
@@ -13,7 +13,15 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import { getWeatherIconName, hasWeatherIcon } from '../../utils/weather-codes';
-	import { modelColor, modelLabel } from './comparison';
+	import {
+		TIMELINE_ICON_SIZE as ICON_SIZE,
+		TIMELINE_EDGE_INSET,
+		endpointTileSize,
+		modelColor,
+		modelLabel,
+		timelineConditions,
+		timelineIntervals
+	} from './comparison';
 
 	import type { ModelSeriesData } from '#lib/services/weather.js';
 
@@ -34,18 +42,6 @@
 
 	interface TimelineExporter {
 		getExportImage(opts?: { title?: string }): Promise<HTMLCanvasElement | null>;
-	}
-
-	interface TimelinePoint {
-		index: number;
-		time: number;
-		x: number;
-		hour: string;
-		date: string;
-	}
-
-	interface DaySeparator {
-		x: number;
 	}
 
 	interface SunlightSegment {
@@ -78,13 +74,10 @@
 
 	const HOUR = 3600;
 	const MIN_SPAN = 2 * HOUR;
-	const HEADER_H = 38;
-	const ROW_H = 38;
+	const HEADER_H = 44;
+	const ROW_H = 40;
 	const FOOTER_H = 5;
-	const ICON_SIZE = 20;
-	const ICON_BOX_WIDTH = 20;
-	const ICON_BOX_HEIGHT = 30;
-	const MIN_ICON_GAP = 20;
+	const MIN_ICON_SPACING = ICON_SIZE + 4;
 	const SUNLIGHT_STRIP_H = 4;
 	const EXPORT_TITLE_H = 30;
 	const SAMPLE_STEPS = [1, 2, 3, 4, 6, 8, 12, 24] as const;
@@ -167,56 +160,69 @@
 		return sunrise.length === 0 || time >= sunrise[0];
 	}
 
-	let sampleStepHours = $derived.by(() => {
-		const pixelsPerHour = plotWidth / Math.max(1, (viewEnd - viewStart) / HOUR);
-		return SAMPLE_STEPS.find((step) => step * pixelsPerHour >= MIN_ICON_GAP) ?? 24;
-	});
-
-	let visiblePoints = $derived.by((): TimelinePoint[] => {
-		const points: TimelinePoint[] = [];
-		const edgeInset = ICON_SIZE / 2 + 1;
-		const firstValidIndex = timestampsSec.findIndex((time) => {
-			const x = xForTime(time);
-			return time >= viewStart && time <= viewEnd && x >= plotInsetLeft + edgeInset;
-		});
-		if (firstValidIndex < 0) return points;
-
-		const firstTime = timestampsSec[firstValidIndex];
-		const canvasRight = width - edgeInset;
-		let previousDay = '';
-		for (let index = firstValidIndex; index < timestampsSec.length; index++) {
-			const time = timestampsSec[index];
-			if (time < viewStart || time > viewEnd) continue;
-			const x = xForTime(time);
-			if (x > canvasRight) break;
-			const hoursFromFirst = Math.round((time - firstTime) / HOUR);
-			if (hoursFromFirst % sampleStepHours !== 0) continue;
+	// Cache local calendar fields across pans. Midnight and the first visible
+	// sample rarely coincide, so day headings use their own bounds.
+	let hours = $derived(
+		timestampsSec.map((time, index) => {
 			const date = new Date(timestamps[index]);
-			const day = formatZoned(date, timezone, 'yyyy-MM-dd');
-			points.push({
+			return {
 				index,
 				time,
-				x,
 				hour: formatZoned(date, timezone, 'HH'),
-				date: day === previousDay ? '' : formatZoned(date, timezone, 'EEE d')
+				day: formatZoned(date, timezone, 'yyyy-MM-dd')
+			};
+		})
+	);
+	let days = $derived.by(() => {
+		const result: { start: number; end: number; label: string }[] = [];
+		for (const { index, time, day } of hours) {
+			if (hours[index - 1]?.day === day) continue;
+			if (result.length) result[result.length - 1].end = time;
+			result.push({
+				start: time,
+				end: tMax,
+				label: formatZoned(new Date(timestamps[index]), timezone, 'EEE d')
 			});
-			previousDay = day;
+		}
+		return result;
+	});
+
+	let sampleStepHours = $derived.by(() => {
+		const pixelsPerHour = plotWidth / Math.max(1, (viewEnd - viewStart) / HOUR);
+		return SAMPLE_STEPS.find((step) => step * pixelsPerHour >= MIN_ICON_SPACING - 1e-6) ?? 24;
+	});
+
+	// Prepare each model's conditions once per interval. Panning only changes
+	// the positions of these columns, shared by the tooltip, canvas and PNG.
+	let columns = $derived(
+		timelineIntervals(hours, sampleStepHours).map(({ start, index, iconTime, ...interval }) => {
+			const daytime = isDaytime(iconTime);
+			const tiles = displayModels.map((model) => {
+				const conditions = timelineConditions(model, start, index);
+				return conditions && { ...conditions, name: getWeatherIconName(conditions.code, daytime) };
+			});
+			return { ...interval, tiles };
+		})
+	);
+
+	let visiblePoints = $derived.by(() => {
+		const points = columns
+			.filter(({ time }) => time >= viewStart && time <= viewEnd)
+			.map((point) => ({ ...point, x: xForTime(point.time), size: ICON_SIZE }))
+			.filter(
+				({ x }) => x >= plotInsetLeft + TIMELINE_EDGE_INSET && x <= width - TIMELINE_EDGE_INSET
+			);
+
+		const last = points.at(-1);
+		const prior = points.at(-2);
+		if (last && prior && last.time === tMax) {
+			const size = endpointTileSize(last.x - prior.x);
+			last.size = size;
+			prior.size = size;
 		}
 		return points;
 	});
 
-	let daySeparators = $derived.by((): DaySeparator[] => {
-		const separators: DaySeparator[] = [];
-		let previousDay = '';
-		for (let index = 0; index < timestampsSec.length; index++) {
-			const time = timestampsSec[index];
-			if (time < viewStart || time > viewEnd) continue;
-			const day = formatZoned(new Date(timestamps[index]), timezone, 'yyyy-MM-dd');
-			if (previousDay && day !== previousDay) separators.push({ x: xForTime(time) });
-			previousDay = day;
-		}
-		return separators;
-	});
 	let sunlightSegments = $derived.by((): SunlightSegment[] => {
 		const segments: SunlightSegment[] = [];
 		for (let index = 0; index < sunrise.length; index++) {
@@ -246,26 +252,45 @@
 		if (code === 45 || code === 48) return m.cond_fog();
 		if ([51, 53, 55, 56, 57].includes(code)) return m.cond_drizzle();
 		if ([71, 73, 75, 77, 85, 86].includes(code)) return m.cond_snow();
-		if ([95, 96, 99].includes(code)) return m.cond_thunder();
+		if ([95, 96, 97, 99].includes(code)) return m.cond_thunder();
 		return m.cond_rain();
 	}
 
+	// Hovering a tile shows its whole interval. Between tiles the shared
+	// crosshair still inspects individual hours alongside the other charts.
+	let hoveredPoint = $derived.by(() => {
+		const x = hoverX;
+		return x === null
+			? undefined
+			: visiblePoints.find((point) => Math.abs(point.x - x) <= point.size / 2);
+	});
+	let tooltipTime = $derived.by(() => {
+		if (sharedHover === null) return '';
+		const end = new Date((hoveredPoint?.time ?? sharedHover) * 1000);
+		if (!hoveredPoint || sampleStepHours === 1)
+			return formatZoned(end, timezone, 'EEE d MMM HH:mm');
+		const start = new Date(hoveredPoint.startTime * 1000);
+		const sameDay = isSameDayInZone(start, end, timezone);
+		return (
+			formatZoned(start, timezone, 'EEE d MMM HH:mm') +
+			' – ' +
+			formatZoned(end, timezone, sameDay ? 'HH:mm' : 'EEE d HH:mm')
+		);
+	});
 	let tooltipRows = $derived.by((): TooltipRow[] => {
 		if (hoverIndex < 0) return [];
 		const rows: TooltipRow[] = [];
-		for (const model of displayModels) {
-			const code = model.variables.weather_code?.[hoverIndex];
-			if (!hasWeatherIcon(code)) continue;
-			const cloudCover = model.variables.cloud_cover?.[hoverIndex];
+		for (const [row, model] of displayModels.entries()) {
+			const conditions = hoveredPoint
+				? hoveredPoint.tiles[row]
+				: timelineConditions(model, hoverIndex - 1, hoverIndex);
+			if (!conditions) continue;
 			rows.push({
 				modelId: model.modelId,
 				label: modelLabel(model.modelId),
 				color: modelColor(model.modelId, modelOrder),
-				condition: conditionLabel(code),
-				cloudCover:
-					cloudCover !== undefined && Number.isFinite(cloudCover)
-						? Math.round(Math.max(0, Math.min(100, cloudCover)))
-						: null
+				condition: conditionLabel(conditions.code),
+				cloudCover: conditions.cloudCover === null ? null : Math.round(conditions.cloudCover)
 			});
 		}
 		return rows;
@@ -477,7 +502,12 @@
 				.then(
 					(svg) =>
 						new Promise<HTMLImageElement>((resolve, reject) => {
-							const colored = svg.replace(/<svg\b/, `<svg fill="${color}"`);
+							// These SVGs only declare a viewBox. Give the source image a
+							// square viewport before drawImage scales it onto the canvas.
+							const colored = svg.replace(
+								/<svg\b/,
+								`<svg width="${ICON_SIZE}" height="${ICON_SIZE}" fill="${color}"`
+							);
 							const url = URL.createObjectURL(new Blob([colored], { type: 'image/svg+xml' }));
 							const image = new Image();
 							image.onload = () => {
@@ -544,36 +574,39 @@
 		context.globalAlpha = 1;
 		context.strokeStyle = grid;
 		context.lineWidth = 1;
-		for (const separator of daySeparators) {
-			context.beginPath();
-			context.moveTo(separator.x, yOffset);
-			context.lineTo(separator.x, yOffset + height);
-			context.stroke();
+		context.font = '600 11px system-ui, -apple-system, sans-serif';
+		context.textAlign = 'center';
+		context.textBaseline = 'middle';
+		context.fillStyle = foreground;
+		for (const day of days) {
+			if (day.end <= viewStart || day.start >= viewEnd) continue;
+			const left = xForTime(Math.max(day.start, viewStart));
+			const right = xForTime(Math.min(day.end, viewEnd));
+			if (day.start > viewStart) {
+				context.beginPath();
+				context.moveTo(left, yOffset);
+				// Midnight is also an icon centre. Keep the divider clear of its hour and glyph.
+				context.lineTo(left, yOffset + 20);
+				context.stroke();
+			}
+			if (context.measureText(day.label).width + 6 <= right - left) {
+				context.fillText(day.label, (left + right) / 2, yOffset + 10);
+			}
 		}
 		context.restore();
 
 		context.font = '600 10px system-ui, -apple-system, sans-serif';
 		context.textAlign = 'center';
 		context.textBaseline = 'middle';
-		for (const point of visiblePoints) {
-			if (point.date) {
-				context.fillStyle = foreground;
-				context.textAlign = 'left';
-				context.fillText(point.date, Math.max(plotInsetLeft + 3, point.x + 3), yOffset + 9);
-			}
-			context.fillStyle = muted;
-			context.textAlign = 'center';
-			context.fillText(point.hour, point.x, yOffset + 27);
-		}
-
-		// local to one draw pass, never read reactively
+		context.fillStyle = muted;
+		const points = visiblePoints;
+		const rows = displayModels;
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const iconNames = new Set<string>();
-		for (const model of displayModels) {
-			for (const point of visiblePoints) {
-				const code = model.variables.weather_code?.[point.index];
-				if (!hasWeatherIcon(code)) continue;
-				iconNames.add(getWeatherIconName(code, isDaytime(point.time)));
+		for (const { hour, x, tiles } of points) {
+			context.fillText(hour, x, yOffset + 30);
+			for (const tile of tiles) {
+				if (tile) iconNames.add(tile.name);
 			}
 		}
 		// local to one draw pass, never read reactively
@@ -589,10 +622,9 @@
 			})
 		);
 
-		context.font = '600 11px system-ui, -apple-system, sans-serif';
+		context.font = '600 12px system-ui, -apple-system, sans-serif';
 		context.textBaseline = 'middle';
-		for (let row = 0; row < displayModels.length; row++) {
-			const model = displayModels[row];
+		for (const [row, model] of rows.entries()) {
 			const rowTop = yOffset + HEADER_H + row * ROW_H;
 			const rowCenter = rowTop + ROW_H / 2;
 			context.strokeStyle = grid;
@@ -609,12 +641,19 @@
 			if (showModelNames) {
 				context.fillStyle = foreground;
 				context.textAlign = 'left';
-				context.fillText(
-					modelLabel(model.modelId),
-					18,
-					rowCenter,
-					Math.max(20, plotInsetLeft - 24)
-				);
+				let label = modelLabel(model.modelId);
+				const available = plotInsetLeft - 24;
+				if (context.measureText(label).width > available) {
+					// Keep distinguishing suffixes such as CH1, CH2 and 0.25°.
+					const suffix = label.includes(' ') ? label.slice(label.lastIndexOf(' ')) : '';
+					const ending =
+						context.measureText('…' + suffix).width < available / 2 ? '…' + suffix : '…';
+					while (label && context.measureText(label + ending).width > available) {
+						label = label.slice(0, -1);
+					}
+					label = label.trimEnd() + ending;
+				}
+				context.fillText(label, 18, rowCenter);
 			}
 
 			context.save();
@@ -623,35 +662,24 @@
 			// final chart coordinate may extend into it without being clipped.
 			context.rect(plotInsetLeft, rowTop, width - plotInsetLeft, ROW_H);
 			context.clip();
-			for (const point of visiblePoints) {
-				const code = model.variables.weather_code?.[point.index];
-				if (!hasWeatherIcon(code)) continue;
-				const cloudCover = model.variables.cloud_cover?.[point.index];
-				const name = getWeatherIconName(code, isDaytime(point.time));
+			for (const { x, size, tiles } of points) {
+				const tile = tiles[row];
+				if (!tile) continue;
+				const { name, cloudCover } = tile;
 				const image = images.get(name);
-				if (cloudCover !== undefined && Number.isFinite(cloudCover)) {
-					const fraction = Math.max(0, Math.min(100, cloudCover)) / 100;
+				const left = x - size / 2;
+				const top = rowCenter - size / 2;
+				if (cloudCover !== null) {
+					const fraction = cloudCover / 100;
 					context.fillStyle = muted;
-					context.globalAlpha = 0.03 + 0.34 * Math.pow(fraction, 0.85);
+					context.globalAlpha = 0.24 * Math.pow(fraction, 0.85);
 					context.beginPath();
-					context.roundRect(
-						point.x - ICON_BOX_WIDTH / 2,
-						rowCenter - ICON_BOX_HEIGHT / 2,
-						ICON_BOX_WIDTH,
-						ICON_BOX_HEIGHT,
-						4
-					);
+					context.roundRect(left, top, size, size, 4);
 					context.fill();
 					context.globalAlpha = 1;
 				}
 				if (image) {
-					context.drawImage(
-						image,
-						point.x - ICON_SIZE / 2,
-						rowCenter - ICON_SIZE / 2,
-						ICON_SIZE,
-						ICON_SIZE
-					);
+					context.drawImage(image, left, top, size, size);
 				}
 			}
 			context.restore();
@@ -669,7 +697,7 @@
 		const currentHeight = height;
 		void themeVersion;
 		void visiblePoints;
-		void daySeparators;
+		void days;
 		void sunlightSegments;
 		void displayModels;
 		void showModelNames;
@@ -769,7 +797,7 @@
 						style:right={tooltipFlip ? '0.5rem' : 'auto'}
 					>
 						<div class="mb-1 font-semibold whitespace-nowrap">
-							{formatZoned(new Date(sharedHover * 1000), timezone, 'EEE d MMM HH:mm')}
+							{tooltipTime}
 						</div>
 						{#each tooltipRows as row (row.modelId)}
 							<div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">

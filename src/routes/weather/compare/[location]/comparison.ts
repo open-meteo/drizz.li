@@ -1,6 +1,11 @@
 import { findModel, models as modelOptions } from '../../options';
+import { aggregateWeatherCode, hasWeatherIcon } from '../../utils/weather-codes';
 
 import type { ModelSeriesData } from '#lib/services/weather.js';
+
+// Reserve half a square tile plus one pixel at the shared chart edge.
+export const TIMELINE_ICON_SIZE = 26;
+export const TIMELINE_EDGE_INSET = TIMELINE_ICON_SIZE / 2 + 1;
 
 const MODEL_COLORS = [
 	'#0072b2',
@@ -127,4 +132,48 @@ export function modelMean(
 	return totals.map((total, i) =>
 		counts[i] > 0 ? Math.round((total / counts[i]) * 10) / 10 : null
 	);
+}
+
+/** Anchor intervals to the full forecast so panning cannot change their contents. */
+export function timelineIntervals(hours: readonly { time: number; hour: string }[], step: number) {
+	const intervals = [];
+	let previous = -1;
+	for (const [index, { time, hour }] of hours.entries()) {
+		// Always close the final interval at the last available forecast hour.
+		if (index !== hours.length - 1) {
+			if (Number(hour) % step !== 0) continue;
+			if (previous >= 0 && time - hours[previous].time < step * 3600) continue;
+		}
+		const start = previous < 0 ? Math.max(-1, index - step) : previous;
+		const startTime = hours[start]?.time ?? hours[0].time - 3600;
+		const iconTime = step === 1 ? time : (startTime + time) / 2;
+		intervals.push({ index, start, time, startTime, hour, iconTime });
+		previous = index;
+	}
+	return intervals;
+}
+
+/** Keep both tiles centred on their timestamps when the last interval is short. */
+export function endpointTileSize(gap: number) {
+	return Math.min(TIMELINE_ICON_SIZE, Math.max(1, Math.floor(gap) - 2));
+}
+
+/** Hourly values belong to the interval ending at their timestamp, (start, end]. */
+export function timelineConditions(model: ModelSeriesData, start: number, end: number) {
+	const { weather_code, cloud_cover } = model.variables;
+	const code =
+		end - start === 1
+			? weather_code?.[end]
+			: aggregateWeatherCode(weather_code?.slice(start + 1, end + 1) ?? []);
+	if (!hasWeatherIcon(code)) return null;
+
+	let total = 0;
+	let count = 0;
+	for (let i = start + 1; i <= end; i++) {
+		const cover = cloud_cover?.[i];
+		if (!Number.isFinite(cover)) continue;
+		total += Math.max(0, Math.min(100, cover));
+		count++;
+	}
+	return { code, cloudCover: count ? total / count : null };
 }

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	cardinalDirection,
+	endpointTileSize,
 	isWindDirection,
 	modelColor,
 	modelMean,
 	sanitizeList,
+	timelineConditions,
+	timelineIntervals,
 	validDirectionValues
 } from './comparison';
 
@@ -60,5 +63,57 @@ describe('multimodel comparison helpers', () => {
 	it('assigns deterministic model colors', () => {
 		expect(modelColor('ecmwf_ifs')).toBe(modelColor('ecmwf_ifs'));
 		expect(modelColor('ecmwf_ifs')).not.toBe(modelColor('gfs_global'));
+	});
+});
+
+describe('timelineConditions', () => {
+	const forecast = {
+		modelId: 'test',
+		resolvedModelId: 'test',
+		variables: {
+			weather_code: [99, 0, 0, 95, 0, 0, 0, 0, 61, 45, 0],
+			cloud_cover: [100, 0, 20, 40, 60, 80, 100, NaN, 50, NaN, NaN]
+		}
+	};
+
+	it('includes hazards between marks and averages available cover over the same eight hours', () => {
+		expect(timelineConditions(forecast, 0, 8)).toEqual({ code: 95, cloudCover: 50 });
+		expect(timelineConditions(forecast, 8, 10)).toEqual({ code: 2, cloudCover: null });
+	});
+
+	it('preserves the raw hourly fog code even when the fog is brief', () => {
+		expect(timelineConditions(forecast, 8, 9)).toEqual({ code: 45, cloudCover: null });
+	});
+
+	it('leaves missing intervals empty', () => {
+		expect(timelineConditions(forecast, 10, 16)).toBeNull();
+	});
+});
+
+describe('timeline geometry', () => {
+	const hours = Array.from({ length: 168 }, (_, i) => ({
+		time: i * 3600,
+		hour: String(i % 24).padStart(2, '0')
+	}));
+
+	it('anchors local marks even when the forecast starts between them', () => {
+		const points = timelineIntervals(hours.slice(5, 17), 8);
+		expect(points.map(({ hour }) => hour)).toEqual(['08', '16']);
+		expect(points[1]).toMatchObject({ startTime: 8 * 3600, time: 16 * 3600, iconTime: 12 * 3600 });
+	});
+
+	it('uses the actual timestamp at hourly zoom', () => {
+		expect(timelineIntervals(hours, 1).every((point) => point.iconTime === point.time)).toBe(true);
+	});
+
+	it('closes the final partial day once and uses its actual midpoint', () => {
+		const points = timelineIntervals(hours, 24);
+		expect(points.at(-1)).toMatchObject({ start: 144, index: 167, iconTime: 155.5 * 3600 });
+		expect(timelineIntervals(hours.slice(0, 145), 24)).toHaveLength(7);
+	});
+
+	it('shrinks close neighbours equally and leaves normally spaced tiles alone', () => {
+		expect(endpointTileSize(15.5)).toBe(13);
+		expect(endpointTileSize(40)).toBe(26);
 	});
 });
