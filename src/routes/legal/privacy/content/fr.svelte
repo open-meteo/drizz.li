@@ -26,10 +26,10 @@
 		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Comme pour toute
 		requête web, cela transmet votre adresse IP et le lieu ou le terme recherché à Open-Meteo. Nous
 		n'en recevons ni n'en conservons rien. Voir
-		<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener"
-			>les conditions et informations de confidentialité d'Open-Meteo</a
-		>. Base légale : notre intérêt légitime à fournir le contenu demandé (art. 6, par. 1, point f)
-		du RGPD).
+		<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">
+			les conditions et informations de confidentialité d'Open-Meteo
+		</a>. Base légale : notre intérêt légitime à fournir le contenu demandé (art. 6, par. 1, point
+		f) du RGPD).
 	</p>
 	<h3>Hébergement</h3>
 	<p>

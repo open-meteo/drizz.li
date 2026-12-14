@@ -887,34 +887,43 @@
 	}
 
 	// Thin the icons so they never crowd: keep ≥ 40px apart within the band.
-	let visiblePictograms = $derived.by((): { x: number; icon: string }[] => {
+	// Which ones survive depends on the zoom level only, never on the pan
+	// position: every Nth mark on a grid anchored to the data. Picking them
+	// relative to the first visible one re-picked the whole row each time a mark
+	// left the band, so the icons jumped back and forth while panning.
+	function keepsIcon(t: number, interval: number): boolean {
+		const pxPerMark = (interval / (viewEnd - viewStart)) * plotW;
+		// the epsilon stops float noise in the span from flipping N mid-pan
+		const every = Math.max(1, Math.ceil(40 / pxPerMark - 1e-6));
+		return Math.round((t - timestamps[0]) / interval) % every === 0;
+	}
+
+	let visiblePictograms = $derived.by((): { t: number; x: number; icon: string }[] => {
 		if (pictograms.length === 0 || width <= 0) return [];
-		const out: { x: number; icon: string }[] = [];
-		let lastX = -Infinity;
+		const out: { t: number; x: number; icon: string }[] = [];
+		const interval = pictograms.length > 1 ? pictograms[1].t - pictograms[0].t : HOUR;
 		for (const p of pictograms) {
 			if (p.t < viewStart || p.t > viewEnd) continue;
+			if (!keepsIcon(p.t, interval)) continue;
 			const x = iconBandX(p.t);
 			// keep clear of the band edges so the first/last never bunch or clip
 			if (x < ICON_EDGE || x > iconBandWidth - ICON_EDGE) continue;
-			if (x - lastX < 40) continue;
-			out.push({ x, icon: p.icon });
-			lastX = x;
+			out.push({ t: p.t, x, icon: p.icon });
 		}
 		return out;
 	});
 
 	// Same thinning for the wind-direction arrow row.
-	let visibleWindArrows = $derived.by((): { x: number; deg: number }[] => {
+	let visibleWindArrows = $derived.by((): { t: number; x: number; deg: number }[] => {
 		if (windArrows.length === 0 || width <= 0) return [];
-		const out: { x: number; deg: number }[] = [];
-		let lastX = -Infinity;
+		const out: { t: number; x: number; deg: number }[] = [];
+		const interval = windArrows.length > 1 ? windArrows[1].t - windArrows[0].t : HOUR;
 		for (const a of windArrows) {
 			if (a.t < viewStart || a.t > viewEnd) continue;
+			if (!keepsIcon(a.t, interval)) continue;
 			const x = iconBandX(a.t);
 			if (x < ICON_EDGE || x > iconBandWidth - ICON_EDGE) continue;
-			if (x - lastX < 40) continue;
-			out.push({ x, deg: a.deg });
-			lastX = x;
+			out.push({ t: a.t, x, deg: a.deg });
 		}
 		return out;
 	});
@@ -1918,7 +1927,9 @@
 				style:width="{iconBandWidth}px"
 				style:height="{ICON_BAND_H}px"
 			>
-				{#each visiblePictograms as p (p.x)}
+				<!-- keyed by time, not position: a pan then moves the same elements
+				     instead of rebuilding every icon on every frame -->
+				{#each visiblePictograms as p (p.t)}
 					{@const cx = Math.max(ICON_EDGE, Math.min(iconBandWidth - ICON_EDGE, p.x))}
 					<svg
 						class="absolute top-1/2 -translate-y-1/2 fill-foreground"
@@ -1941,7 +1952,7 @@
 				style:width="{iconBandWidth}px"
 				style:height="{ICON_BAND_H}px"
 			>
-				{#each visibleWindArrows as a (a.x)}
+				{#each visibleWindArrows as a (a.t)}
 					{@const cx = Math.max(ICON_EDGE, Math.min(iconBandWidth - ICON_EDGE, a.x))}
 					<span
 						class="absolute top-1/2 inline-flex items-center justify-center"
@@ -2013,9 +2024,9 @@
 						class="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
 						style:background-color={s.color}
 					></span>
-					<span class="text-muted-foreground"
-						>{width > 0 && width < 520 ? (s.shortName ?? s.name) : s.name}</span
-					>
+					<span class="text-muted-foreground">
+						{width > 0 && width < 520 ? (s.shortName ?? s.name) : s.name}
+					</span>
 				</button>
 			{/each}
 		</div>
@@ -2031,14 +2042,18 @@
 				class="font-medium underline-offset-2 hover:text-foreground hover:underline"
 				href="https://open-meteo.com"
 				target="_blank"
-				rel="noopener noreferrer">Open-Meteo</a
-			>, {m.chart_credit_viz()}
+				rel="noopener noreferrer"
+			>
+				Open-Meteo
+			</a>, {m.chart_credit_viz()}
 			<a
 				class="font-medium underline-offset-2 hover:text-foreground hover:underline"
 				href="https://drizz.li"
 				target="_blank"
-				rel="noopener noreferrer">Drizz.li</a
+				rel="noopener noreferrer"
 			>
+				Drizz.li
+			</a>
 		</div>
 	{/if}
 </div>

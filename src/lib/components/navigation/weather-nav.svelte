@@ -42,6 +42,25 @@
 			]
 		},
 		{
+			title: m.nav_air_quality,
+			url: '/weather/air-quality' as const,
+			route: '/weather/air-quality/[location]' as const,
+			// feather "wind" icon
+			iconPaths: [
+				'M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2'
+			]
+		},
+		{
+			title: m.nav_marine,
+			url: '/weather/marine' as const,
+			route: '/weather/marine/[location]' as const,
+			// two stacked waves
+			iconPaths: [
+				'M2 10c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5 0',
+				'M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5 0'
+			]
+		},
+		{
 			title: m.nav_seasonal,
 			url: '/weather/seasonal' as const,
 			route: '/weather/seasonal/[location]' as const,
@@ -157,18 +176,24 @@
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/about')}
-				onclick={onMobileClose}>{m.legal_about()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_about()}
+			</a>
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/legal/imprint')}
-				onclick={onMobileClose}>{m.legal_imprint()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_imprint()}
+			</a>
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/legal/privacy')}
-				onclick={onMobileClose}>{m.legal_privacy()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_privacy()}
+			</a>
 			<!-- the header's GitHub button only exists from md up, so the drawer
 			     carries the open-source link on phones -->
 			<a
@@ -176,8 +201,10 @@
 				href="https://github.com/open-meteo/drizz.li"
 				target="_blank"
 				rel="noopener noreferrer"
-				onclick={onMobileClose}>GitHub</a
+				onclick={onMobileClose}
 			>
+				GitHub
+			</a>
 		</nav>
 	{/if}
 	<!-- Collapse toggle (desktop sidebar only; the mobile drawer omits onToggle) -->

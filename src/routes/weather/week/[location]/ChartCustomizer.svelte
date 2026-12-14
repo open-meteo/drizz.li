@@ -1,27 +1,29 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
 
-	import {
-		type ChartPanel,
-		type ChartRangePref,
-		defaultChartLayout,
-		storedChartLayout,
-		storedChartRange
-	} from '#lib/stores/settings.js';
+	import { type ChartPanel, type ChartRangePref, storedChartRange } from '#lib/stores/settings.js';
 
 	import * as m from '#lib/paraglide/messages.js';
 
-	import { CHART_VARIABLES, VARIABLE_BY_KEY } from './variables';
+	import type { Writable } from 'svelte/store';
 
 	interface Props {
 		open: boolean;
 		onClose: () => void;
+		/** Every variable a chart of this page can hold. */
+		variables: { key: string; label: string; color: string }[];
+		/** The persisted panels being edited. */
+		layout: Writable<ChartPanel[]>;
+		/** What "reset to defaults" restores. */
+		defaultLayout: ChartPanel[];
 	}
 
-	let { open, onClose }: Props = $props();
+	let { open, onClose, variables, layout, defaultLayout }: Props = $props();
+
+	let variableByKey = $derived(new Map(variables.map((v) => [v.key, v])));
 
 	// Variables not placed in any panel form the "available" pool.
-	let usedKeys = $derived(new Set($storedChartLayout.flatMap((p) => p.variables)));
+	let usedKeys = $derived(new Set($layout.flatMap((p) => p.variables)));
 
 	const RANGE_OPTIONS: { value: ChartRangePref; label: string; hint: string }[] = [
 		{ value: 'auto', label: m.default_range_auto(), hint: m.default_range_auto_hint() },
@@ -30,7 +32,7 @@
 		{ value: '5d', label: m.range_5_days(), hint: '' },
 		{ value: 'all', label: m.range_all(), hint: '' }
 	];
-	let availableVars = $derived(CHART_VARIABLES.filter((v) => !usedKeys.has(v.key)));
+	let availableVars = $derived(variables.filter((v) => !usedKeys.has(v.key)));
 
 	// ─── Drag state ─────────────────────────────────────────────────────────────
 
@@ -44,7 +46,7 @@
 	let started = $state(false);
 
 	function beginDrag(e: PointerEvent, key: string): void {
-		const def = VARIABLE_BY_KEY.get(key);
+		const def = variableByKey.get(key);
 		if (!def) return;
 		pointerStart = { x: e.clientX, y: e.clientY };
 		started = false;
@@ -98,15 +100,15 @@
 	}
 
 	function moveVar(key: string, toZone: string, toIndex: number): void {
-		const layout: ChartPanel[] = $storedChartLayout.map((p) => ({
+		const next: ChartPanel[] = $layout.map((p) => ({
 			id: p.id,
 			variables: p.variables.filter((k) => k !== key)
 		}));
 		if (toZone !== 'pool') {
-			const panel = layout.find((p) => p.id === toZone);
+			const panel = next.find((p) => p.id === toZone);
 			if (panel) panel.variables.splice(Math.min(toIndex, panel.variables.length), 0, key);
 		}
-		storedChartLayout.set(layout);
+		layout.set(next);
 	}
 
 	function removeVar(key: string): void {
@@ -114,19 +116,19 @@
 	}
 
 	function addPanel(): void {
-		const maxN = $storedChartLayout.reduce((m, p) => {
+		const maxN = $layout.reduce((m, p) => {
 			const n = parseInt(p.id.replace(/\D/g, ''), 10);
 			return Number.isFinite(n) ? Math.max(m, n) : m;
 		}, 0);
-		storedChartLayout.set([...$storedChartLayout, { id: `panel-${maxN + 1}`, variables: [] }]);
+		layout.set([...$layout, { id: `panel-${maxN + 1}`, variables: [] }]);
 	}
 
 	function deletePanel(id: string): void {
-		storedChartLayout.set($storedChartLayout.filter((p) => p.id !== id));
+		layout.set($layout.filter((p) => p.id !== id));
 	}
 
 	function resetLayout(): void {
-		storedChartLayout.set(structuredClone(defaultChartLayout));
+		layout.set(structuredClone(defaultLayout));
 	}
 </script>
 
@@ -146,8 +148,10 @@
 			role="presentation"
 		></div>
 
+		<!-- capped to the viewport: with many charts the list scrolls inside, so
+		     the header and the footer buttons stay on screen -->
 		<div
-			class="relative flex w-full max-w-3xl flex-col overflow-hidden bg-card shadow-2xl md:rounded-2xl md:border md:border-border"
+			class="relative flex w-full max-w-3xl flex-col overflow-hidden bg-card shadow-2xl md:max-h-full md:rounded-2xl md:border md:border-border"
 			transition:fly={{ y: 20, duration: 200 }}
 		>
 			<div class="flex items-center justify-between border-b border-border px-5 py-4">
@@ -203,7 +207,7 @@
 					</div>
 				</div>
 
-				{#each $storedChartLayout as panel, i (panel.id)}
+				{#each $layout as panel, i (panel.id)}
 					<div
 						data-zone={panel.id}
 						class="rounded-xl border-2 border-dashed p-3 transition-colors {dropZone === panel.id
@@ -211,9 +215,9 @@
 							: 'border-border'}"
 					>
 						<div class="mb-2 flex items-center justify-between">
-							<span class="text-[11px] font-bold tracking-wider text-primary uppercase"
-								>{m.customizer_chart_n({ number: i + 1 })}</span
-							>
+							<span class="text-[11px] font-bold tracking-wider text-primary uppercase">
+								{m.customizer_chart_n({ number: i + 1 })}
+							</span>
 							<button
 								class="cursor-pointer rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
 								onclick={() => deletePanel(panel.id)}
@@ -232,7 +236,7 @@
 						</div>
 						<div class="flex min-h-9 flex-wrap gap-2">
 							{#each panel.variables as key (key)}
-								{@const def = VARIABLE_BY_KEY.get(key)}
+								{@const def = variableByKey.get(key)}
 								{#if def}
 									<div
 										data-chip
@@ -273,9 +277,9 @@
 								{/if}
 							{/each}
 							{#if panel.variables.length === 0}
-								<span class="self-center text-xs text-muted-foreground italic"
-									>{m.customizer_drop_here()}</span
-								>
+								<span class="self-center text-xs text-muted-foreground italic">
+									{m.customizer_drop_here()}
+								</span>
 							{/if}
 						</div>
 					</div>
@@ -320,9 +324,9 @@
 							</div>
 						{/each}
 						{#if availableVars.length === 0}
-							<span class="self-center text-xs text-muted-foreground italic"
-								>{m.customizer_all_in_use()}</span
-							>
+							<span class="self-center text-xs text-muted-foreground italic">
+								{m.customizer_all_in_use()}
+							</span>
 						{/if}
 					</div>
 				</div>

@@ -107,9 +107,9 @@
 	<div class="rounded-xl border border-border/70 bg-card p-3.5 shadow-sm">
 		<p class="text-xs font-medium text-muted-foreground">{m.stat_avg_temperature()}</p>
 		<p class="mt-1 text-2xl font-bold tabular-nums">
-			{fmtTemp(stats.avg)}<span class="text-base font-semibold text-muted-foreground"
-				>{tempUnit.replace('°', '')}</span
-			>
+			{fmtTemp(stats.avg)}<span class="text-base font-semibold text-muted-foreground">
+				{tempUnit.replace('°', '')}
+			</span>
 		</p>
 		{#if stats.tempAnomaly != null}
 			<p
@@ -198,9 +198,9 @@
 					<span class="text-[11px] font-semibold {selected ? 'text-primary' : 'text-foreground'}">
 						{formatZoned(date, timezone, 'EEE')}
 					</span>
-					<span class="text-[10px] text-muted-foreground"
-						>{formatZoned(date, timezone, 'd MMM')}</span
-					>
+					<span class="text-[10px] text-muted-foreground">
+						{formatZoned(date, timezone, 'd MMM')}
+					</span>
 
 					<svg class="my-0.5" width="20" height="20">
 						<title>{getWeatherDescription(daily.weather_code[i])}</title>
@@ -234,11 +234,13 @@
 
 					<span
 						class="text-[11px] font-bold tabular-nums"
-						style="color:{getTempStyle(tMax, units.temperature_unit).bg}">{fmtTemp(tMax)}</span
+						style="color:{getTempStyle(tMax, units.temperature_unit).bg}"
 					>
-					<span class="text-[10px] font-medium text-muted-foreground tabular-nums"
-						>{fmtTemp(tMin)}</span
-					>
+						{fmtTemp(tMax)}
+					</span>
+					<span class="text-[10px] font-medium text-muted-foreground tabular-nums">
+						{fmtTemp(tMin)}
+					</span>
 
 					{#if anomaly != null}
 						<span

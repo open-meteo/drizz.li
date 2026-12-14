@@ -69,9 +69,9 @@
 >
 	<div class="flex flex-wrap items-end gap-3">
 		<div class="grid gap-1">
-			<label for="hist-start" class="text-xs font-semibold text-muted-foreground"
-				>{m.historical_from()}</label
-			>
+			<label for="hist-start" class="text-xs font-semibold text-muted-foreground">
+				{m.historical_from()}
+			</label>
 			<input
 				id="hist-start"
 				type="date"
@@ -83,9 +83,9 @@
 			/>
 		</div>
 		<div class="grid gap-1">
-			<label for="hist-end" class="text-xs font-semibold text-muted-foreground"
-				>{m.historical_to()}</label
-			>
+			<label for="hist-end" class="text-xs font-semibold text-muted-foreground">
+				{m.historical_to()}
+			</label>
 			<input
 				id="hist-end"
 				type="date"

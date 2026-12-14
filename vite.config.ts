@@ -170,6 +170,8 @@ export default defineConfig({
 						'/weather/week',
 						'/weather/compare',
 						'/weather/14-day',
+						'/weather/air-quality',
+						'/weather/marine',
 						'/weather/seasonal',
 						'/weather/historical',
 						'/weather/maps',
@@ -189,6 +191,8 @@ export default defineConfig({
 						'/weather/week',
 						'/weather/compare',
 						'/weather/14-day',
+						'/weather/air-quality',
+						'/weather/marine',
 						'/weather/seasonal',
 						'/weather/historical'
 					];

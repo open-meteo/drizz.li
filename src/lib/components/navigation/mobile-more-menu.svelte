@@ -70,20 +70,26 @@
 		<a
 			class="hover:text-sidebar-foreground hover:underline"
 			href={href('/legal/imprint')}
-			onclick={onClose}>{m.legal_imprint()}</a
+			onclick={onClose}
 		>
+			{m.legal_imprint()}
+		</a>
 		<a
 			class="hover:text-sidebar-foreground hover:underline"
 			href={href('/legal/privacy')}
-			onclick={onClose}>{m.legal_privacy()}</a
+			onclick={onClose}
 		>
+			{m.legal_privacy()}
+		</a>
 		<a
 			class="hover:text-sidebar-foreground hover:underline"
 			href="https://github.com/open-meteo/drizz.li"
 			target="_blank"
 			rel="noopener noreferrer"
-			onclick={onClose}>{m.oss_github()}</a
+			onclick={onClose}
 		>
+			{m.oss_github()}
+		</a>
 	</nav>
 </div>
 
