@@ -6,7 +6,13 @@
 	import { page } from '$app/state';
 
 	import { markPageReady, reportPageReady } from '#lib/stores/page-transition.svelte.js';
-	import { setActiveLocation, storedModel, storedUnits } from '#lib/stores/settings.js';
+	import {
+		requestTimezone,
+		setActiveLocation,
+		storedModel,
+		storedTimezone,
+		storedUnits
+	} from '#lib/stores/settings.js';
 
 	import { formatZoned } from '#lib/utils/date.js';
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
@@ -247,6 +253,7 @@
 		const modelList = [...appliedModels];
 		const hourlyVars = [...appliedHourly];
 		const loc = location;
+		const timezone = requestTimezone(loc, $storedTimezone);
 		const units = {
 			temperature_unit: params.temperature_unit as 'celsius' | 'fahrenheit',
 			wind_speed_unit: params.wind_speed_unit as 'kmh' | 'ms' | 'mph' | 'kn',
@@ -288,7 +295,7 @@
 					],
 					models: modelList,
 					...units,
-					timezone: loc.timezone
+					timezone
 				},
 				{ signal: controller.signal }
 			)
@@ -610,8 +617,10 @@
 			<button
 				type="button"
 				class="rounded-lg border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-				onclick={resetZoom}>{m.reset_zoom()}</button
+				onclick={resetZoom}
 			>
+				{m.reset_zoom()}
+			</button>
 		{/if}
 		<div class="inline-flex rounded-lg bg-muted p-0.5 text-xs font-semibold" role="group">
 			{#each rangePresets as preset (preset.label())}
@@ -620,8 +629,10 @@
 					class="rounded-md px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm {compact
 						? 'min-h-9'
 						: ''}"
-					onclick={preset.apply}>{preset.label()}</button
+					onclick={preset.apply}
 				>
+					{preset.label()}
+				</button>
 			{/each}
 		</div>
 	</div>
@@ -640,8 +651,10 @@
 		<button
 			type="button"
 			class="mt-2 rounded-md border border-destructive/40 bg-background px-3 py-1 text-xs font-semibold text-destructive"
-			onclick={() => retryNonce++}>{m.action_try_again()}</button
+			onclick={() => retryNonce++}
 		>
+			{m.action_try_again()}
+		</button>
 		{#if loadError.detail}
 			<details class="mt-2 text-xs text-destructive/70">
 				<summary>{m.error_technical_details()}</summary>

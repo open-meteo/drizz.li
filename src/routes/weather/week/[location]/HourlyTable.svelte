@@ -689,19 +689,23 @@
 												<sup
 													class="align-baseline translate-y-px text-[10px] leading-none font-semibold {cell.isNow
 														? 'text-red-500 dark:text-red-400'
-														: 'text-muted-foreground'}">00</sup
+														: 'text-muted-foreground'}"
 												>
+													00
+												</sup>
 											</span>
 										{:else}
 											<span class="inline-flex items-baseline gap-1">
-												<span class="text-[11px] font-semibold"
-													>{formatZoned(cell.date, data.timezone, 'HH')}</span
-												>
+												<span class="text-[11px] font-semibold">
+													{formatZoned(cell.date, data.timezone, 'HH')}
+												</span>
 												<sup
 													class="inline-block -translate-x-0.5 translate-y-[0.16rem] align-baseline text-[9px] leading-none font-semibold {cell.isNow
 														? 'text-red-500 dark:text-red-400'
-														: 'text-muted-foreground'}">00</sup
+														: 'text-muted-foreground'}"
 												>
+													00
+												</sup>
 											</span>
 										{/if}
 									</span>

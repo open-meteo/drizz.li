@@ -120,9 +120,9 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<span class="hidden text-xs text-muted-foreground md:inline">
 				{m.meteograms_zoom_hint()}
-				<kbd class="rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px]"
-					>Ctrl</kbd
-				>
+				<kbd class="rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px]">
+					Ctrl
+				</kbd>
 				{m.meteograms_zoom_hint_end()}
 			</span>
 			<button
