@@ -17,6 +17,7 @@
 	} from '#lib/stores/settings.js';
 
 	import { formatZoned } from '#lib/utils/date.js';
+	import { buildLocationRoute } from '#lib/utils/location.js';
 	import { useNow } from '#lib/utils/now.svelte.js';
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
@@ -26,6 +27,7 @@
 
 	import { CanvasChart } from '#lib/charts/index.js';
 	import { buildPanel } from '#lib/charts/panels.js';
+	import { href } from '#lib/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import { type MarineForecastResult, fetchMarineForecast } from '#lib/services/weather.js';
 
@@ -35,9 +37,11 @@
 	import MeteogramControls from '../../week/[location]/MeteogramControls.svelte';
 	import ModelSelector from '../../week/[location]/ModelSelector.svelte';
 	import MarineNow, { type WaveReading } from './MarineNow.svelte';
+	import { findNearestWaveForecast } from './nearest-sea';
 	import { SEA_STATES, seaState } from './sea-state';
 	import { MARINE_VARIABLES, MARINE_VARIABLE_BY_KEY } from './variables';
 
+	import type { NearbyCity } from '#lib/services/nearby-cities.js';
 	import type { PageData } from './$types';
 
 	const CHART_GROUP = 'marine';
@@ -163,6 +167,30 @@
 		return wave != null && !wave.values.some((v) => Number.isFinite(v));
 	});
 
+	// Inland there is nothing to plot, so the warning offers the nearest city
+	// that does have waves. The search follows the selected wave model, whose
+	// reach decides what counts as being on a coast.
+	let nearestSea = $state<NearbyCity | null>(null);
+	$effect(() => {
+		nearestSea = null;
+		if (!noSeaHere) return;
+		let stale = false;
+		findNearestWaveForecast(location.latitude!, location.longitude!, params.model)
+			.then((city) => {
+				if (!stale) nearestSea = city;
+			})
+			// the warning stands on its own when the search fails
+			.catch(() => {});
+		return () => {
+			stale = true;
+		};
+	});
+
+	const distance = (km: number) =>
+		$storedUnits.wind_speed_unit === 'mph'
+			? `${Math.round(km * 0.621371)} mi`
+			: `${Math.round(km)} km`;
+
 	// ─── Current Readings ───────────────────────────────────────────────────────
 
 	const clock = useNow();
@@ -278,7 +306,26 @@
 				d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
 			/>
 		</svg>
-		<span>{m.err_nodata_title()} {m.err_nodata_hint()}</span>
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<span>{m.err_nodata_title()} {m.err_nodata_hint()}</span>
+			{#if nearestSea}
+				<a
+					class="cursor-pointer rounded-md border border-amber-500/50 bg-background/60 px-3 py-1 text-xs font-semibold transition-colors hover:bg-background"
+					href={href('/weather/marine/[location]', {
+						location: buildLocationRoute({
+							id: nearestSea.id,
+							name: nearestSea.name,
+							latitude: nearestSea.latitude,
+							longitude: nearestSea.longitude,
+							feature_code: 'PPL',
+							population: nearestSea.population
+						})
+					})}
+				>
+					{m.no_data_try_city({ city: nearestSea.name })} · {distance(nearestSea.distanceKm)}
+				</a>
+			{/if}
+		</div>
 	</div>
 {/if}
 
