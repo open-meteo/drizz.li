@@ -1,0 +1,6 @@
+# The blank form stays available: not everything is a bug or a feature.
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/open-meteo/drizz.li/discussions
+    about: Ask how something works, or talk an idea through before it becomes a request.

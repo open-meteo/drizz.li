@@ -1,0 +1,32 @@
+name: Feature request
+description: Something drizz.li should show or do that it does not yet.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Describe it the way you would use it. A sketch or a link to something similar is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you with?
+      description: The situation you are in when you miss it. This often decides how it gets built.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it belong?
+      options:
+        - Weekly forecast
+        - Model comparison
+        - Soundings
+        - 14-day forecast
+        - Air quality
+        - Waves
+        - Seasonal
+        - Historical
+        - Maps
+        - Location search
+        - The app in general

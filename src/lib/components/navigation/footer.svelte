@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { feedbackLinks } from '#lib/feedback.js';
 	import { href } from '#lib/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -119,24 +120,48 @@
 				</ul>
 			</nav>
 
-			<!-- Popular locations (spans two columns of links) -->
-			<nav aria-label={m.footer_popular()} class="lg:col-span-2">
-				<h3 class="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-					{m.footer_popular()}
-				</h3>
-				<ul class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-					{#each popularCities as city (city.slug)}
-						<li>
-							<a
-								class="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
-								href={href('/weather/week/[location]', { location: city.slug })}
-							>
-								{m.city_weather({ city: city.label })}
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</nav>
+			<!-- Popular locations and feedback share the two remaining columns, so
+			     neither narrows the other -->
+			<div class="grid content-start gap-10 lg:col-span-2">
+				<nav aria-label={m.footer_popular()}>
+					<h3 class="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+						{m.footer_popular()}
+					</h3>
+					<ul class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+						{#each popularCities as city (city.slug)}
+							<li>
+								<a
+									class="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
+									href={href('/weather/week/[location]', { location: city.slug })}
+								>
+									{m.city_weather({ city: city.label })}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</nav>
+
+				<!-- Feedback goes to the project's GitHub repository, in a new tab -->
+				<nav aria-label={m.feedback_title()}>
+					<h3 class="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+						{m.feedback_title()}
+					</h3>
+					<ul class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+						{#each feedbackLinks as link (link.href)}
+							<li>
+								<a
+									class="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
+									href={link.href}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{link.label()}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</nav>
+			</div>
 		</div>
 
 		<!-- Bottom bar: legal -->
