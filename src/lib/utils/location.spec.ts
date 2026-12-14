@@ -117,16 +117,18 @@ describe('location identity across languages', () => {
 		expect(fetch).toHaveBeenCalledWith(expect.stringContaining('language=de'));
 	});
 
-	it.each([Response.json({ error: true }, { status: 404 }), Response.json(argentina)])(
-		'does not search for a replacement after an invalid ID response',
-		async (response) => {
-			const fetch = vi.fn().mockResolvedValue(response);
-			await expect(navigate('/en/weather/week/london_2643743/', fetch)).rejects.toMatchObject({
-				status: 404
-			});
-			expect(fetch).toHaveBeenCalledTimes(1);
-		}
-	);
+	it.each([
+		// what the geocoder answers for an ID it does not know
+		Response.json({ error: true, reason: 'Location ID not found.' }, { status: 400 }),
+		Response.json({ error: true }, { status: 404 }),
+		Response.json(argentina)
+	])('does not search for a replacement after an invalid ID response', async (response) => {
+		const fetch = vi.fn().mockResolvedValue(response);
+		await expect(navigate('/en/weather/week/london_2643743/', fetch)).rejects.toMatchObject({
+			status: 404
+		});
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
 
 	it('rejects malformed IDs without a name search', async () => {
 		const fetch = geocoder();

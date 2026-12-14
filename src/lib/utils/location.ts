@@ -143,7 +143,7 @@ export async function resolveLocationFromRoute({
 		const response = await event.fetch(
 			`https://geocoding-api.open-meteo.com/v1/get?id=${encodeURIComponent(urlLocationId)}&language=${encodeURIComponent(language)}`
 		);
-		if (!response.ok) error(response.status, `Geocoding request failed (${response.status})`);
+		if (!response.ok) geocodingError(response.status);
 		const candidate: unknown = await response.json();
 		if (!isGeoLocation(candidate) || candidate.id !== Number(urlLocationId)) {
 			error(404, 'Location not found');
@@ -153,7 +153,7 @@ export async function resolveLocationFromRoute({
 		const response = await event.fetch(
 			`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(urlLocationName)}&count=1&language=${encodeURIComponent(language)}&format=json`
 		);
-		if (!response.ok) error(response.status, `Geocoding request failed (${response.status})`);
+		if (!response.ok) geocodingError(response.status);
 		const geocodingResponse: unknown = await response.json();
 		const results = (geocodingResponse as { results?: unknown[] } | null)?.results;
 		const candidate = Array.isArray(results) ? results[0] : undefined;
@@ -163,6 +163,14 @@ export async function resolveLocationFromRoute({
 
 	resolvedLocations.set(`${language}:${location.id}`, location);
 	return finishResolve(location, routePrefix, event);
+}
+
+// The geocoder answers an ID it does not know with 400, which is a missing page
+// to the visitor. Rate limits and outages keep their status, so a failed lookup
+// is not mistaken for a city that does not exist.
+function geocodingError(status: number): never {
+	if (status === 400 || status === 404) error(404, 'Location not found');
+	error(status, `Geocoding request failed (${status})`);
 }
 
 function finishResolve(
