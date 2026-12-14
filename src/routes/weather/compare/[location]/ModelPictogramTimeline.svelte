@@ -606,7 +606,7 @@
 			})
 		);
 
-		context.font = '600 12px system-ui, -apple-system, sans-serif';
+		context.font = '600 11px system-ui, -apple-system, sans-serif';
 		context.textBaseline = 'middle';
 		for (const [row, model] of rows.entries()) {
 			const rowTop = yOffset + HEADER_H + row * ROW_H;
@@ -625,19 +625,18 @@
 			if (showModelNames) {
 				context.fillStyle = foreground;
 				context.textAlign = 'left';
-				let label = modelLabel(model.modelId);
+				// Keep regions and resolutions visible within the 40px row.
 				const available = plotInsetLeft - 24;
-				if (context.measureText(label).width > available) {
-					// Keep distinguishing suffixes such as CH1, CH2 and 0.25°.
-					const suffix = label.includes(' ') ? label.slice(label.lastIndexOf(' ')) : '';
-					const ending =
-						context.measureText('…' + suffix).width < available / 2 ? '…' + suffix : '…';
-					while (label && context.measureText(label + ending).width > available) {
-						label = label.slice(0, -1);
-					}
-					label = label.trimEnd() + ending;
+				const lines = [''];
+				for (const word of modelLabel(model.modelId).split(' ')) {
+					const line = (lines.at(-1) + ' ' + word).trim();
+					if (lines.length < 3 && context.measureText(line).width > available && lines.at(-1)) {
+						lines.push(word);
+					} else lines[lines.length - 1] = line;
 				}
-				context.fillText(label, 18, rowCenter);
+				lines.forEach((line, i) => {
+					context.fillText(line, 18, rowCenter + (i - (lines.length - 1) / 2) * 12, available);
+				});
 			}
 
 			context.save();

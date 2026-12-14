@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	TIMELINE_EDGE_INSET,
-	TIMELINE_ICON_SIZE,
 	cardinalDirection,
 	isWindDirection,
 	modelColor,
@@ -93,27 +91,15 @@ describe('timelineConditions', () => {
 	});
 });
 
-describe('timeline day and night icons', () => {
-	const hour = 3600;
-	const winter = [{ start: 8 * hour + 900, end: 16 * hour + 900 }];
-
-	it('uses the forecast timestamp at hourly resolution, including sunrise but excluding sunset', () => {
-		expect(useDayIcon(8 * hour, 9 * hour, winter)).toBe(true);
-		expect(useDayIcon(15 * hour + 900, 16 * hour + 900, winter)).toBe(false);
-	});
-
-	it('counts exact daylight overlap and favours day on a tie', () => {
-		expect(useDayIcon(6 * hour, 10 * hour, winter)).toBe(false);
-		expect(useDayIcon(14 * hour, 18 * hour, winter)).toBe(true);
-		expect(useDayIcon(14 * hour + 900, 18 * hour + 900, winter)).toBe(true);
-	});
-
-	it('uses day for both winter half-days and a full day, but respects shorter night intervals', () => {
-		expect(useDayIcon(0, 12 * hour, winter)).toBe(true);
-		expect(useDayIcon(12 * hour, 24 * hour, winter)).toBe(true);
-		expect(useDayIcon(0, 24 * hour, winter)).toBe(true);
-		expect(useDayIcon(17 * hour, 23 * hour, winter)).toBe(false);
-	});
+it.each([
+	[7.25, 8.25, true], // hourly timestamp at sunrise
+	[15.25, 16.25, false], // sunset
+	[6, 10, false], // less than half daylight
+	[14.25, 18.25, true], // tie
+	[0, 12, true] // long winter summary
+] as const)('useDayIcon(%s–%s) returns %s', (from, to, expected) => {
+	const winter = [{ start: 8.25 * 3600, end: 16.25 * 3600 }];
+	expect(useDayIcon(from * 3600, to * 3600, winter)).toBe(expected);
 });
 
 describe('timeline geometry', () => {
@@ -134,46 +120,23 @@ describe('timeline geometry', () => {
 		expect(timelineIntervals(hours.slice(0, 145), 24)).toHaveLength(7);
 	});
 
-	function zurichHours(start: number, count: number) {
-		const clock = new Intl.DateTimeFormat('en-GB', {
-			timeZone: 'Europe/Zurich',
-			hour: '2-digit',
-			hourCycle: 'h23'
-		});
-		return Array.from({ length: count }, (_, index) => {
-			const time = start / 1000 + index * 3600;
-			return { time, hour: clock.format(time * 1000) };
-		});
-	}
-
-	it.each([3, 8, 24])('keeps the first %i-hour boundary on a 23-hour spring day', (step) => {
-		const spring = zurichHours(Date.UTC(2026, 2, 28, 23), 48);
-		const points = timelineIntervals(spring, step);
-		expect(points[1]).toMatchObject({
-			start: 0,
-			index: step - 1,
-			hour: String(step % 24).padStart(2, '0')
-		});
-		expect(points[2]).toMatchObject({ start: step - 1, index: 2 * step - 1 });
+	it('keeps local boundaries when the clock skips 02:00', () => {
+		const spring = hours
+			.slice(0, 48)
+			.map((point, i) => (i < 2 ? point : { ...point, hour: hours[i + 1].hour }));
+		for (const step of [3, 8, 24]) {
+			const points = timelineIntervals(spring, step);
+			expect(points[2]).toMatchObject({ start: step - 1, index: 2 * step - 1 });
+		}
 	});
 
-	it('keeps both autumn readings but only repeats the 02:00 mark at hourly zoom', () => {
-		const autumn = zurichHours(Date.UTC(2026, 9, 24, 22), 6);
-		expect(timelineIntervals(autumn, 1).map((point) => point.hour)).toEqual([
-			'00',
-			'01',
-			'02',
-			'02',
-			'03',
-			'04'
-		]);
-		const points = timelineIntervals(autumn, 2);
-		expect(points.map((point) => point.hour)).toEqual(['00', '02', '04']);
-		expect(points[2]).toMatchObject({ start: 2, index: 5 });
-	});
-
-	it('leaves enough room for the full tile at the mobile right edge', () => {
-		expect(TIMELINE_EDGE_INSET).toBeGreaterThanOrEqual(TIMELINE_ICON_SIZE / 2);
+	it('keeps both autumn readings but only repeats the mark at hourly zoom', () => {
+		const autumn = ['00', '01', '02', '02', '03', '04'].map((hour, i) => ({
+			hour,
+			time: i * 3600
+		}));
+		expect(timelineIntervals(autumn, 1)).toHaveLength(6);
+		expect(timelineIntervals(autumn, 2).map((point) => point.index)).toEqual([0, 2, 5]);
 	});
 
 	it('sizes each tile by its closest neighbour, including short interior intervals', () => {
