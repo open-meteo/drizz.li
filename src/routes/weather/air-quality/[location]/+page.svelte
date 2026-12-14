@@ -13,12 +13,15 @@
 		storedTimezone
 	} from '#lib/stores/settings.js';
 
+	import { formatZoned } from '#lib/utils/date.js';
+	import { useNow } from '#lib/utils/now.svelte.js';
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 
+	import HourGrid from '#lib/components/charts/HourGrid.svelte';
 	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
 
 	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '#lib/charts/index.js';
@@ -28,6 +31,8 @@
 	import { useHeroActions } from '../../hero.svelte';
 	import { airQualityDomainGroups } from '../../options';
 	import ModelSelector from '../../week/[location]/ModelSelector.svelte';
+	import AirQualityNow, { type PollutantReading } from './AirQualityNow.svelte';
+	import { type AqiBand, EUROPEAN_AQI, US_AQI, aqiBand } from './aqi';
 
 	import type { PageData } from './$types';
 
@@ -71,20 +76,24 @@
 		vars: [string, string][];
 		unit?: string;
 		yMin?: number;
+		/** Index scale the line and its fill are coloured by. */
+		scale?: AqiBand[];
 	}[] = [
 		{
 			title: 'European AQI',
 			subtitle: 'European Air Quality Index · 0-20 good, above 100 extremely poor',
 			vars: [['european_aqi', 'European AQI']],
 			unit: 'AQI',
-			yMin: 0
+			yMin: 0,
+			scale: EUROPEAN_AQI
 		},
 		{
 			title: 'US AQI',
 			subtitle: 'United States Air Quality Index · 0-50 good, above 300 hazardous',
 			vars: [['us_aqi', 'US AQI']],
 			unit: 'AQI',
-			yMin: 0
+			yMin: 0,
+			scale: US_AQI
 		},
 		{
 			title: 'Particulate matter',
@@ -120,7 +129,20 @@
 		}
 	];
 
-	const HOURLY_VARS = CHART_SPECS.flatMap((spec) => spec.vars.map(([name]) => name));
+	// The pollutants behind the European index, each with the sub-index the API
+	// derives for it, so the current readings share one scale.
+	const POLLUTANTS: { name: string; variable: string; index: string }[] = [
+		{ name: 'PM2.5', variable: 'pm2_5', index: 'european_aqi_pm2_5' },
+		{ name: 'PM10', variable: 'pm10', index: 'european_aqi_pm10' },
+		{ name: 'NO₂', variable: 'nitrogen_dioxide', index: 'european_aqi_nitrogen_dioxide' },
+		{ name: 'O₃', variable: 'ozone', index: 'european_aqi_ozone' },
+		{ name: 'SO₂', variable: 'sulphur_dioxide', index: 'european_aqi_sulphur_dioxide' }
+	];
+
+	const HOURLY_VARS = [
+		...CHART_SPECS.flatMap((spec) => spec.vars.map(([name]) => name)),
+		...POLLUTANTS.map((pollutant) => pollutant.index)
+	];
 
 	let domain = $state(DEFAULT_DOMAIN);
 
@@ -183,6 +205,62 @@
 		fetchedData ? fetchedData.timestamps.map((t) => t / 1000) : []
 	);
 
+	// ─── Current Readings ───────────────────────────────────────────────────────
+
+	const clock = useNow();
+
+	// the hour the clock is in; null once the page outlives its forecast
+	let nowIndex = $derived.by((): number | null => {
+		if (!fetchedData) return null;
+		const now = clock.current.getTime();
+		const i = fetchedData.timestamps.findLastIndex((t) => t <= now);
+		return i !== -1 && now < fetchedData.timestamps[i] + 3_600_000 ? i : null;
+	});
+
+	const reading = (variable: string, i: number): number | null => {
+		const value = fetchedData?.variables[variable]?.values[i];
+		return value != null && Number.isFinite(value) ? value : null;
+	};
+
+	let current = $derived.by(() => {
+		const i = nowIndex;
+		if (!fetchedData || i == null) return null;
+		const pollutants: PollutantReading[] = [];
+		for (const { name, variable, index } of POLLUTANTS) {
+			const concentration = reading(variable, i);
+			if (concentration == null) continue;
+			pollutants.push({
+				name,
+				index: reading(index, i),
+				concentration,
+				unit: fetchedData.variables[variable].unit
+			});
+		}
+		const european = reading('european_aqi', i);
+		const us = reading('us_aqi', i);
+		if (european == null && us == null && pollutants.length === 0) return null;
+		return {
+			time: formatZoned(new Date(fetchedData.timestamps[i]), fetchedData.timezone, 'HH:mm'),
+			european,
+			us,
+			pollutants
+		};
+	});
+
+	// The hour grid follows the index the location has data for: the European
+	// one, or the US one where a domain only reports that.
+	let grid = $derived.by(() => {
+		if (!fetchedData) return null;
+		for (const [variable, scale] of [
+			['european_aqi', EUROPEAN_AQI],
+			['us_aqi', US_AQI]
+		] as const) {
+			const values = fetchedData.variables[variable]?.values;
+			if (values?.some((v) => Number.isFinite(v))) return { values, scale };
+		}
+		return null;
+	});
+
 	interface ChartDef {
 		title?: string;
 		subtitle?: string;
@@ -213,12 +291,20 @@
 				// a variable without any data (pollen outside Europe) is dropped
 				if (!values.some((v) => v != null)) continue;
 				if (!spec.unit && varData.unit) unit = varData.unit;
+				const scale = spec.scale;
 				series.push({
 					name: label,
 					type: 'line',
 					color: SERIES_COLORS[si % SERIES_COLORS.length],
 					data: values,
 					width: 2,
+					// the band colours span pale cyan to dark purple, so the line needs
+					// the halo to stay visible on either theme
+					...(scale && {
+						segmentColor: (v: number) => aqiBand(scale, v).color,
+						gradientFill: true,
+						outline: true
+					}),
 					format: (v) => `${v.toFixed(1)} ${unit}`.trim()
 				});
 			}
@@ -260,6 +346,30 @@
 		class="mb-4 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
 	>
 		Failed to load air quality data: {loadError}
+	</div>
+{/if}
+
+{#if current}
+	<div class="mb-6">
+		<AirQualityNow {...current} />
+	</div>
+{/if}
+
+{#if fetchedData && grid}
+	<div class="mb-6">
+		<HourGrid
+			title={m.aq_hourly_heading()}
+			timestamps={timestampsSec}
+			timezone={fetchedData.timezone}
+			values={grid.values}
+			cell={(value) => {
+				const band = aqiBand(grid.scale, value);
+				return { color: band.color, label: band.label() };
+			}}
+			format={(value) => value.toFixed(0)}
+			legend={grid.scale.map((band) => ({ color: band.color, label: band.label() }))}
+			group={CHART_GROUP}
+		/>
 	</div>
 {/if}
 
