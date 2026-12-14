@@ -5,14 +5,20 @@ updates:
     schedule:
       interval: weekly
       time: '13:00'
+    assignees:
+      - vincentvdwal
     open-pull-requests-limit: 10
     allow:
       - dependency-type: direct
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-patch']
+      - dependency-name: 'conventional-changelog-conventionalcommits'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'typescript'
+        versions: ['>=7.0.0']
     commit-message:
-      prefix: 'fix: '
+      prefix: 'chore(deps): '
     cooldown:
       default-days: 7
     groups:
@@ -25,7 +31,9 @@ updates:
     schedule:
       interval: weekly
       time: '10:00'
+    assignees:
+      - vincentvdwal
     commit-message:
-      prefix: 'fix: '
+      prefix: 'chore(deps): '
     cooldown:
       default-days: 7

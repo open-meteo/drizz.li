@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
-	import { storedLocation } from '$lib/stores/settings';
+	import { storedLocation } from '#lib/stores/settings.js';
 
-	import { buildLocationRoute } from '$lib/utils/location';
+	import { buildLocationRoute } from '#lib/utils/location.js';
 
-	import { href, routePath } from '$lib/i18n';
-	import * as m from '$lib/paraglide/messages';
+	import { href, routePath } from '#lib/i18n.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	import LogoMark from './logo-mark.svelte';
 
@@ -76,7 +76,7 @@
 	];
 
 	// the URL carries a locale prefix; compare the neutral path behind it
-	let currentPath = $derived(routePath($page.url.pathname));
+	let currentPath = $derived(routePath(page.url.pathname));
 
 	// Link straight to the location page instead of the bare redirect route: it
 	// saves a navigation, and the page cross-fade can then wait for the real
@@ -167,21 +167,37 @@
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/about')}
-				onclick={onMobileClose}>{m.legal_about()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_about()}
+			</a>
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/legal/imprint')}
-				onclick={onMobileClose}>{m.legal_imprint()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_imprint()}
+			</a>
 			<a
 				class="hover:text-sidebar-foreground hover:underline"
 				href={href('/legal/privacy')}
-				onclick={onMobileClose}>{m.legal_privacy()}</a
+				onclick={onMobileClose}
 			>
+				{m.legal_privacy()}
+			</a>
+			<!-- the header's GitHub button only exists from md up, so the drawer
+			     carries the open-source link on phones -->
+			<a
+				class="hover:text-sidebar-foreground hover:underline"
+				href="https://github.com/open-meteo/drizz.li"
+				target="_blank"
+				rel="noopener noreferrer"
+				onclick={onMobileClose}
+			>
+				GitHub
+			</a>
 		</nav>
 	{/if}
-
 	<!-- Collapse toggle (desktop sidebar only; the mobile drawer omits onToggle) -->
 	{#if onToggle}
 		<div class="border-t border-sidebar-border px-2 py-3">

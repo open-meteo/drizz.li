@@ -3,22 +3,28 @@
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
-	import { reportPageReady } from '$lib/stores/page-transition.svelte';
-	import { setActiveLocation, storedMarineModel, storedUnits } from '$lib/stores/settings';
+	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
+	import {
+		requestTimezone,
+		setActiveLocation,
+		storedMarineModel,
+		storedTimezone,
+		storedUnits
+	} from '#lib/stores/settings.js';
 
-	import { skeletonOut } from '$lib/utils/skeleton-fade';
-	import { syncSearchParams, unlessDefault } from '$lib/utils/url-state';
+	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
+	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
-	import { Label } from '$lib/components/ui/label';
-	import { Switch } from '$lib/components/ui/switch';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 
-	import { ChartContainer, ChartToolbar } from '$lib/components/charts';
+	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
 
-	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '$lib/charts';
-	import * as m from '$lib/paraglide/messages';
-	import { type MarineForecastResult, fetchMarineForecast } from '$lib/services/weather';
+	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '#lib/charts/index.js';
+	import * as m from '#lib/paraglide/messages.js';
+	import { type MarineForecastResult, fetchMarineForecast } from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { marineModelGroups } from '../../options';
@@ -106,7 +112,7 @@
 
 	onMount(() => {
 		// a shared link carries its model; otherwise fall back to the stored choice
-		const fromUrl = get(page).url.searchParams.get('model');
+		const fromUrl = page.url.searchParams.get('model');
 		params.model = fromUrl || get(storedMarineModel);
 		mounted = true;
 	});
@@ -141,7 +147,7 @@
 			model,
 			temperature_unit: params.temperature_unit as 'celsius' | 'fahrenheit',
 			wind_speed_unit: params.wind_speed_unit as 'kmh' | 'ms' | 'mph' | 'kn',
-			timezone: loc.timezone
+			timezone: requestTimezone(loc, $storedTimezone)
 		})
 			.then((result: MarineForecastResult) => {
 				if (version !== requestVersion) return;
@@ -226,7 +232,7 @@
 
 <!-- the wave model picker rides in the layout's location row (see weather/+layout) -->
 {#snippet heroActions()}
-	<div class="flex w-full items-center gap-3 sm:w-auto">
+	<div class="flex max-w-full min-w-0 items-center gap-3">
 		<ModelSelector
 			selectedModel={params.model ?? DEFAULT_MODEL}
 			groups={marineModelGroups}
