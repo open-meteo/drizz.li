@@ -26,6 +26,8 @@
 		{ href: href('/weather/week'), label: m.nav_week() },
 		{ href: href('/weather/compare'), label: m.nav_compare() },
 		{ href: href('/weather/14-day'), label: m.nav_14day() },
+		{ href: href('/weather/air-quality'), label: m.nav_air_quality() },
+		{ href: href('/weather/marine'), label: m.nav_marine() },
 		{ href: href('/weather/seasonal'), label: m.page_seasonal_subtitle() },
 		{ href: href('/weather/historical'), label: m.page_historical_subtitle() },
 		{ href: href('/weather/maps'), label: m.nav_maps() }
@@ -56,8 +58,10 @@
 						class="font-medium underline-offset-2 hover:text-foreground hover:underline"
 						href="https://open-meteo.com"
 						target="_blank"
-						rel="noopener noreferrer">Open-Meteo</a
+						rel="noopener noreferrer"
 					>
+						Open-Meteo
+					</a>
 				</p>
 				<!-- Open source is part of the identity: whole app under AGPL, with a
 				     fork button like the Open-Meteo maps carry. -->
@@ -106,8 +110,10 @@
 						<li>
 							<a
 								class="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
-								href={link.href}>{link.label}</a
+								href={link.href}
 							>
+								{link.label}
+							</a>
 						</li>
 					{/each}
 				</ul>
@@ -124,8 +130,9 @@
 							<a
 								class="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
 								href={href('/weather/week/[location]', { location: city.slug })}
-								>{m.city_weather({ city: city.label })}</a
 							>
+								{m.city_weather({ city: city.label })}
+							</a>
 						</li>
 					{/each}
 				</ul>
@@ -142,21 +149,27 @@
 					class="underline-offset-2 hover:text-foreground hover:underline"
 					href="https://github.com/open-meteo/drizz.li/blob/main/LICENSE"
 					target="_blank"
-					rel="noopener noreferrer">AGPL-3.0</a
+					rel="noopener noreferrer"
 				>
+					AGPL-3.0
+				</a>
 			</span>
 			<nav aria-label={m.legal_nav()} class="flex flex-wrap items-center gap-x-5 gap-y-1">
-				<a class="underline-offset-2 hover:text-foreground hover:underline" href={href('/about')}
-					>{m.legal_about()}</a
-				>
+				<a class="underline-offset-2 hover:text-foreground hover:underline" href={href('/about')}>
+					{m.legal_about()}
+				</a>
 				<a
 					class="underline-offset-2 hover:text-foreground hover:underline"
-					href={href('/legal/imprint')}>{m.legal_imprint()}</a
+					href={href('/legal/imprint')}
 				>
+					{m.legal_imprint()}
+				</a>
 				<a
 					class="underline-offset-2 hover:text-foreground hover:underline"
-					href={href('/legal/privacy')}>{m.legal_privacy()}</a
+					href={href('/legal/privacy')}
 				>
+					{m.legal_privacy()}
+				</a>
 			</nav>
 		</div>
 	</div>

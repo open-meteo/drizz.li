@@ -30,6 +30,8 @@
 		['/weather/week', m.page_week_subtitle],
 		['/weather/compare', m.page_compare_subtitle],
 		['/weather/14-day', m.page_14day_subtitle],
+		['/weather/air-quality', m.page_air_quality_subtitle],
+		['/weather/marine', m.page_marine_subtitle],
 		['/weather/seasonal', m.page_seasonal_subtitle],
 		['/weather/soundings', m.sounding_title],
 		['/weather/historical', m.page_historical_subtitle]
@@ -47,9 +49,9 @@
 		<h1 class="text-xl leading-tight font-bold tracking-tight text-foreground md:text-3xl">
 			{title}
 			{#if location?.name}
-				<span class="hidden font-medium text-muted-foreground md:inline md:text-2xl"
-					>{m.forecast_location({ location: location.name })}</span
-				>
+				<span class="hidden font-medium text-muted-foreground md:inline md:text-2xl">
+					{m.forecast_location({ location: location.name })}
+				</span>
 			{/if}
 		</h1>
 		{#if hasModelSelector}

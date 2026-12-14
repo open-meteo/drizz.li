@@ -302,9 +302,9 @@
 												<use xlink:href="/images/weather-icons/wi-strong-wind.svg#Layer_1"></use>
 											</svg>
 										{/if}
-										{windMax?.toFixed(0) ?? '-'}<span class="opacity-70"
-											>-{gustMax?.toFixed(0) ?? '-'}</span
-										>
+										{windMax?.toFixed(0) ?? '-'}<span class="opacity-70">
+											-{gustMax?.toFixed(0) ?? '-'}
+										</span>
 									</span>
 								</div>
 							</div>
@@ -369,8 +369,9 @@
 				/>
 				<path stroke-linecap="round" stroke-linejoin="round" d="M12 14v4m-2-2h4" />
 			</svg>
-			<span class="text-center text-[11px] leading-tight font-semibold">{m.daycards_load_15()}</span
-			>
+			<span class="text-center text-[11px] leading-tight font-semibold">
+				{m.daycards_load_15()}
+			</span>
 		</button>
 	{/if}
 </div>

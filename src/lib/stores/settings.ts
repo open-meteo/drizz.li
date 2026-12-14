@@ -186,6 +186,50 @@ export const storedEnsembleModel = persisted<string>('ensemble_model', 'ncep_gef
 export const storedArchiveModel = persisted<string>('archive_model', 'best_match');
 export const storedSeasonalModel = persisted<string>('seasonal_model', 'best_match');
 
+/** CAMS domain used on the air quality page. */
+export const storedAirQualityDomain = persisted<string>('air_quality_domain', 'auto');
+
+/** Charts of the air quality page, grouped by what reads well on one y-scale. */
+export const defaultAirQualityLayout: ChartPanel[] = [
+	{ id: 'panel-1', variables: ['european_aqi'] },
+	{ id: 'panel-2', variables: ['us_aqi'] },
+	{ id: 'panel-3', variables: ['pm10', 'pm2_5', 'dust'] },
+	{ id: 'panel-4', variables: ['ozone', 'nitrogen_dioxide', 'sulphur_dioxide'] },
+	{ id: 'panel-5', variables: ['carbon_monoxide'] },
+	{
+		id: 'panel-6',
+		variables: [
+			'alder_pollen',
+			'birch_pollen',
+			'grass_pollen',
+			'mugwort_pollen',
+			'olive_pollen',
+			'ragweed_pollen'
+		]
+	}
+];
+
+export const storedAirQualityLayout = persisted<ChartPanel[]>(
+	'air_quality_chart_layout_v1',
+	defaultAirQualityLayout
+);
+
+/** Wave model used on the marine page. */
+export const storedMarineModel = persisted<string>('marine_model', 'best_match');
+
+/** Charts of the marine page, grouped by what reads well on one y-scale. */
+export const defaultMarineLayout: ChartPanel[] = [
+	{ id: 'panel-1', variables: ['wave_height', 'wind_wave_height', 'swell_wave_height'] },
+	{ id: 'panel-2', variables: ['wave_period', 'wind_wave_period', 'swell_wave_period'] },
+	{ id: 'panel-3', variables: ['sea_surface_temperature'] },
+	{ id: 'panel-4', variables: ['ocean_current_velocity'] }
+];
+
+export const storedMarineLayout = persisted<ChartPanel[]>(
+	'marine_chart_layout_v1',
+	defaultMarineLayout
+);
+
 /** Measurement units, shared across every forecast page and persisted. */
 export interface UnitPrefs {
 	temperature_unit: 'celsius' | 'fahrenheit';
@@ -200,6 +244,24 @@ export const defaultUnits: UnitPrefs = {
 };
 
 export const storedUnits = persisted<UnitPrefs>('units_v1', defaultUnits);
+
+/**
+ * Timezone every forecast is shown in: 'auto' follows the location being
+ * viewed, anything else is an IANA zone the visitor picked in the settings.
+ */
+export const storedTimezone = persisted<string>('timezone_v1', 'auto');
+
+/** Zones picked in the settings before, newest first; they lead the picker's list. */
+export const storedRecentTimezones = persisted<string[]>('recent_timezones_v1', []);
+
+/** The `timezone` to request a location's forecast with. */
+export function requestTimezone(location: GeoLocation, preference: string): string {
+	if (preference !== 'auto') return preference;
+	// Coordinate locations (GPS, map picks, coordinate URLs) carry a 'UTC'
+	// placeholder rather than a zone of their own, so the API derives it from
+	// the point instead.
+	return location.feature_code === 'COORD' || !location.timezone ? 'auto' : location.timezone;
+}
 
 /**
  * Whether the "nearby cities" panel on the week page is open.

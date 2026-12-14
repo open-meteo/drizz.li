@@ -9,6 +9,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
+import { paraglideOptions } from './paraglide.config.js';
+
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite';
 
@@ -128,28 +130,9 @@ const buildVersion = () => {
 	}
 };
 
-// Every locale carries its own path prefix, English included, so a URL always
-// says which language it is in. `trailingSlash: 'always'` (see routes/+layout.ts)
-// means the patterns have to match both `/de/weather/week/` and `/de`.
-const LOCALES = ['en', 'de', 'es', 'fr', 'it'] as const;
-
-const urlPatterns = [
-	{
-		pattern: '/:path(.*)?',
-		localized: LOCALES.map((locale) => [locale, `/${locale}/:path(.*)?`] as [string, string])
-	}
-];
-
 export default defineConfig({
 	plugins: [
-		paraglideVitePlugin({
-			project: './project.inlang',
-			outdir: './src/lib/paraglide',
-			// the URL is authoritative; the cookie only carries a choice forward to
-			// the next bare visit, and the browser's languages seed a first visit
-			strategy: ['url', 'cookie', 'preferredLanguage', 'baseLocale'],
-			urlPatterns
-		}),
+		paraglideVitePlugin(paraglideOptions),
 		tailwindcss(),
 		sveltekit({
 			// Consult https://svelte.dev/docs/kit/integrations
@@ -160,10 +143,9 @@ export default defineConfig({
 			// resolves the location client-side. Most static hosts serve 404.html
 			// for unknown paths automatically.
 			adapter: adapter({ fallback: '404.html' }),
-			// Poll _app/version.json so a deploy while the SPA is open surfaces the
-			// update-notification toast (see update-notification.svelte). NOTE for the
-			// upcoming service worker / offline PRs: version.json must stay
-			// network-only (never cache-first), or a new deploy is never detected.
+			// Poll _app/version.json to detect deployments while the app is open.
+			// app-status.svelte displays the update notification. The service worker
+			// must leave version.json network-only so new deployments are detected.
 			version: {
 				name: buildVersion(),
 				pollInterval: 2 * 60 * 1000 // 2 mins
@@ -178,7 +160,7 @@ export default defineConfig({
 					console.warn(`prerender skipped ${path}: ${message}`);
 				},
 				entries: ((): Array<'*' | `/${string}`> => {
-					// Locale lives in the path (see `urlPatterns` above), so a localized URL
+					// Locale lives in the path (see paraglide.config.js), so a localized URL
 					// is not a route SvelteKit can discover on its own - each one has to be
 					// listed. Prerender city pages in every locale so localized canonical
 					// URLs return 200 with their translated metadata.
@@ -187,6 +169,8 @@ export default defineConfig({
 						'/weather/week',
 						'/weather/compare',
 						'/weather/14-day',
+						'/weather/air-quality',
+						'/weather/marine',
 						'/weather/seasonal',
 						'/weather/soundings',
 						'/weather/historical',
@@ -207,6 +191,8 @@ export default defineConfig({
 						'/weather/week',
 						'/weather/compare',
 						'/weather/14-day',
+						'/weather/air-quality',
+						'/weather/marine',
 						'/weather/seasonal',
 						'/weather/soundings',
 						'/weather/historical'

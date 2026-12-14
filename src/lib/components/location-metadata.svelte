@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { buildLocationRoute } from '#lib/utils/location.js';
+	import { buildLocationRoute, hasLanguageNeutralRoute } from '#lib/utils/location.js';
 
 	import * as m from '#lib/paraglide/messages.js';
 	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
@@ -36,13 +36,20 @@
 	);
 	// Build from the resolved location so aliases, query options, and fragments
 	// all point at the same location page, with its language and trailing slash.
-	let locationPath = $derived(`/weather/${view}/${buildLocationRoute(location)}/`);
+	let locationPath = $derived(
+		`/weather/${view}/${encodeURIComponent(buildLocationRoute(location))}/`
+	);
 	let canonical = $derived(new URL(localizeHref(locationPath), 'https://drizz.li').href);
+	// Translations are only listed for a city whose URL is the same in every
+	// language. Any other URL carries the city's name in the page's language, and
+	// what it is called in the others is not known here; a guess would redirect.
 	let alternates = $derived(
-		locales.map((locale) => ({
-			locale,
-			href: new URL(localizeHref(locationPath, { locale }), 'https://drizz.li').href
-		}))
+		hasLanguageNeutralRoute(location)
+			? locales.map((locale) => ({
+					locale,
+					href: new URL(localizeHref(locationPath, { locale }), 'https://drizz.li').href
+				}))
+			: []
 	);
 </script>
 
