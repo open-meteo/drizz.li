@@ -172,6 +172,7 @@ export default defineConfig({
 						'/weather/air-quality',
 						'/weather/marine',
 						'/weather/seasonal',
+						'/weather/soundings',
 						'/weather/historical',
 						'/weather/maps',
 						'/about',
@@ -193,6 +194,7 @@ export default defineConfig({
 						'/weather/air-quality',
 						'/weather/marine',
 						'/weather/seasonal',
+						'/weather/soundings',
 						'/weather/historical'
 					];
 

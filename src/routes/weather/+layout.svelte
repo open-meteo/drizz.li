@@ -33,6 +33,7 @@
 		['/weather/air-quality', m.page_air_quality_subtitle],
 		['/weather/marine', m.page_marine_subtitle],
 		['/weather/seasonal', m.page_seasonal_subtitle],
+		['/weather/soundings', m.sounding_title],
 		['/weather/historical', m.page_historical_subtitle]
 	];
 	let hasModelSelector = $derived(!routePath(page.url.pathname).startsWith('/weather/compare'));

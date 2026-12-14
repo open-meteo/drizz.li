@@ -51,6 +51,7 @@
 			[
 				'/weather/air-quality',
 				'/weather/marine',
+				'/weather/soundings',
 				'/weather/seasonal',
 				'/weather/historical',
 				'/about',
