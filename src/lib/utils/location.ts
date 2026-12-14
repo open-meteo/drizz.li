@@ -11,8 +11,11 @@ import pinnedLocations from './location-aliases.json';
 
 import type { GeoLocation } from '#lib/stores/settings.js';
 
+// A name can hold characters that end the path segment ("Biel/Bienne") or start
+// a query or fragment. They turn into hyphens like spaces do: the ID carries the
+// identity, so nothing depends on the name surviving intact.
 export const geoLocationNameToRoute = (name: string) => {
-	const lowerCase = name.toLowerCase().replaceAll(' ', '-');
+	const lowerCase = name.toLowerCase().replace(/[\s/\\?#%]+/g, '-');
 	return lowerCase.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 };
 

@@ -188,6 +188,17 @@ describe('location identity across languages', () => {
 		expect(buildLocationRoute({ ...city, id: 5128581, name: 'New York' })).toBe('new-york');
 	});
 
+	it('keeps a slash in a name out of the URL', async () => {
+		const city = { id: 2661513, name: 'Biel/Bienne', latitude: 47.13713, longitude: 7.24608 };
+		expect(buildLocationRoute({ ...coordinateLocation(47, 7), ...city, feature_code: 'PPL' })).toBe(
+			'biel-bienne_2661513'
+		);
+		// a link from before, with the slash encoded, still finds the city
+		const fetch = vi.fn().mockResolvedValue(Response.json(city));
+		const result = await navigate('/en/weather/week/biel%2Fbienne_2661513/', fetch);
+		expect(result.url.pathname).toBe('/en/weather/week/biel-bienne_2661513/');
+	});
+
 	it('pins every prerendered city to an ID', () => {
 		for (const slug of popularCities) expect(pinnedLocationId(slug)).toBeGreaterThan(0);
 		expect(pinnedLocationId('london')).toBe(london.id);
