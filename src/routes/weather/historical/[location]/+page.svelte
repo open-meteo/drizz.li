@@ -42,9 +42,10 @@
 
 	let { data }: { data: PageData } = $props();
 
-	// The page cross-fade waits for this before revealing the new page, and so
-	// does the loading overlay.
-	reportPageReady(() => result != null || loadError != null);
+	// The page cross-fade and the loading veil wait for this. It has to be the
+	// request settling, with data or with an error, and not data being present:
+	// after a change of location the previous forecast is still on screen.
+	reportPageReady(() => !loading);
 
 	useHeroActions(heroActions);
 
