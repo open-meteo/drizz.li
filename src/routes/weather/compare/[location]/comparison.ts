@@ -1,6 +1,12 @@
 import { findModel, models as modelOptions } from '../../options';
+import { aggregateWeatherCode, hasWeatherIcon } from '../../utils/weather-codes';
 
+import type { DaylightBand } from '#lib/charts/index.js';
 import type { ModelSeriesData } from '#lib/services/weather.js';
+
+// Reserve half a square tile plus one pixel at the shared chart edge.
+export const TIMELINE_ICON_SIZE = 26;
+export const TIMELINE_EDGE_INSET = TIMELINE_ICON_SIZE / 2 + 1;
 
 const MODEL_COLORS = [
 	'#0072b2',
@@ -127,4 +133,67 @@ export function modelMean(
 	return totals.map((total, i) =>
 		counts[i] > 0 ? Math.round((total / counts[i]) * 10) / 10 : null
 	);
+}
+
+/** Anchor intervals to the full forecast so panning cannot change their contents. */
+export function timelineIntervals(hours: readonly { time: number; hour: string }[], step: number) {
+	const intervals = [];
+	let previous = -1;
+	for (const [index, { time, hour }] of hours.entries()) {
+		// Always close the final interval at the last available forecast hour.
+		if (index !== hours.length - 1) {
+			if (Number(hour) % step !== 0) continue;
+			// Keep shortened spring intervals. Only hourly zoom needs both autumn marks.
+			if (step > 1 && hours[index - 1]?.hour === hour) continue;
+		}
+		const start = previous < 0 ? Math.max(-1, index - step) : previous;
+		const startTime = hours[start]?.time ?? hours[0].time - 3600;
+		intervals.push({ index, start, time, startTime, hour });
+		previous = index;
+	}
+	return intervals;
+}
+
+/** Times are epoch seconds. Use the actual span, including partial forecast intervals. */
+export function useDayIcon(from: number, to: number, bands: readonly DaylightBand[]): boolean {
+	const duration = to - from;
+	// Long summaries use a consistent symbol across seasons. The daylight strip
+	// still shows the actual sunrise and sunset.
+	if (duration >= 12 * 3600 || bands.length === 0) return true;
+	if (duration <= 3600) return bands.some(({ start, end }) => start <= to && to < end);
+
+	let daylight = 0;
+	for (const { start, end } of bands) {
+		daylight += Math.max(0, Math.min(to, end) - Math.max(from, start));
+	}
+	return daylight >= duration / 2;
+}
+
+/** Fit each tile between its neighbours, even across DST or a partial final interval. */
+export function timelineTileSize(points: readonly { x: number }[], index: number) {
+	const { x } = points[index];
+	const left = points[index - 1]?.x ?? -Infinity;
+	const right = points[index + 1]?.x ?? Infinity;
+	const gap = Math.min(x - left, right - x);
+	return Math.min(TIMELINE_ICON_SIZE, Math.max(1, Math.floor(gap) - 2));
+}
+
+/** Hourly values belong to the interval ending at their timestamp, (start, end]. */
+export function timelineConditions(model: ModelSeriesData, start: number, end: number) {
+	const { weather_code, cloud_cover } = model.variables;
+	const code =
+		end - start === 1
+			? weather_code?.[end]
+			: aggregateWeatherCode(weather_code?.slice(start + 1, end + 1) ?? []);
+	if (!hasWeatherIcon(code)) return null;
+
+	let total = 0;
+	let count = 0;
+	for (let i = start + 1; i <= end; i++) {
+		const cover = cloud_cover?.[i];
+		if (!Number.isFinite(cover)) continue;
+		total += Math.max(0, Math.min(100, cover));
+		count++;
+	}
+	return { code, cloudCover: count ? total / count : null };
 }

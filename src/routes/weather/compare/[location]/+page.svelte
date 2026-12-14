@@ -47,6 +47,7 @@
 	import ComparisonSelectionPanel from './ComparisonSelectionPanel.svelte';
 	import ModelPictogramTimeline from './ModelPictogramTimeline.svelte';
 	import {
+		TIMELINE_EDGE_INSET,
 		cardinalDirection,
 		isWindDirection,
 		modelColor,
@@ -114,7 +115,7 @@
 	let comparisonPlotInsetLeft = $derived(
 		showModelNames ? (isMobile ? 92 : 116) : isMobile ? 34 : 40
 	);
-	let comparisonPlotInsetRight = $derived(isMobile ? 8 : 20);
+	let comparisonPlotInsetRight = $derived(isMobile ? TIMELINE_EDGE_INSET : 20);
 	const DEFAULT_MODELS = orderModels([
 		'ecmwf_ifs',
 		'meteofrance_arpege_world',
@@ -779,8 +780,7 @@
 			timestamps={fetchedData.result.timestamps}
 			models={fetchedData.result.models}
 			modelOrder={fetchedData.selection.models}
-			sunrise={fetchedData.result.sunrise}
-			sunset={fetchedData.result.sunset}
+			daylightBands={fetchedData.result.daylightBands}
 			timezone={fetchedData.result.timezone}
 			group={CHART_GROUP}
 			plotInsetLeft={comparisonPlotInsetLeft}
