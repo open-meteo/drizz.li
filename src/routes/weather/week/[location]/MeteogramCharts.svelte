@@ -5,7 +5,7 @@
 
 	import { formatZoned, getRelativeDayLabel, localDaySpan } from '#lib/utils/date.js';
 
-	import { ChartContainer } from '#lib/components/charts/index.js';
+	import { ChartContainer, ChartSeriesTitle } from '#lib/components/charts/index.js';
 
 	import { CanvasChart } from '#lib/charts/index.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -102,15 +102,13 @@
 	interface RenderPanel extends ChartPanel {
 		def: ReturnType<typeof buildPanelDef>;
 		title: string;
-		titleShort: string;
 	}
 
 	let renderPanels = $derived.by((): RenderPanel[] =>
 		panels.map((p) => {
 			const def = buildPanelDef(p.variables, data.hourly, units);
 			const title = def.series.map((s) => s.name).join(' · ');
-			const titleShort = def.series.map((s) => s.shortName ?? s.name).join(' · ');
-			return { ...p, def, title, titleShort };
+			return { ...p, def, title };
 		})
 	);
 
@@ -181,11 +179,8 @@
 						: 'lg:pt-4'} {i === renderPanels.length - 1 ? 'pb-1 lg:pb-4' : ''}"
 				>
 					<!-- same title treatment as the compare / 14-day pages -->
-					<div class="mb-1 flex items-center justify-between px-3 lg:px-0">
-						<h4 class="truncate text-sm font-bold tracking-tight">
-							<span class="hidden lg:inline">{panel.title}</span>
-							<span class="lg:hidden">{panel.titleShort}</span>
-						</h4>
+					<div class="mb-1 px-3 lg:px-0">
+						<ChartSeriesTitle series={panel.def.series} chart={chartComponents[i]} />
 					</div>
 					<ChartContainer {loading} chartCount={1} {chartHeight} minWidth={520} bleed={false}>
 						<CanvasChart
@@ -208,7 +203,7 @@
 							yMinRight={panel.def.yMinRight}
 							yMaxRight={panel.def.yMaxRight}
 							showCredit={i === renderPanels.length - 1}
-							showLegend
+							titleLegend
 							height={chartHeight}
 							group={CHART_GROUP}
 						/>

@@ -21,7 +21,7 @@
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
 	import HourGrid from '#lib/components/charts/HourGrid.svelte';
-	import { ChartContainer } from '#lib/components/charts/index.js';
+	import { ChartContainer, ChartSeriesTitle } from '#lib/components/charts/index.js';
 
 	import { CanvasChart } from '#lib/charts/index.js';
 	import { buildPanel } from '#lib/charts/panels.js';
@@ -307,10 +307,7 @@
 			{#each panels as panel, i (panel.id)}
 				<div class="px-0 pt-1.5 pb-1 lg:px-4 lg:pb-3 {i > 0 ? 'border-t border-border/50' : ''}">
 					<div class="mb-1 px-3 lg:px-0">
-						<h4 class="truncate text-sm font-bold tracking-tight">
-							<span class="hidden lg:inline">{panel.def.title}</span>
-							<span class="lg:hidden">{panel.def.titleShort}</span>
-						</h4>
+						<ChartSeriesTitle series={panel.def.series} chart={chartComponents[i]} />
 					</div>
 					<ChartContainer {loading} chartCount={1} chartHeight={300} minWidth={520} bleed={false}>
 						<CanvasChart
@@ -325,7 +322,7 @@
 							zeroBaseLeft={panel.def.zeroBaseLeft}
 							yMin={panel.def.zeroBaseLeft ? 0 : undefined}
 							yMinRight={panel.def.zeroBaseRight ? 0 : undefined}
-							showLegend
+							titleLegend
 							height={300}
 							group={CHART_GROUP}
 						/>

@@ -20,7 +20,7 @@ describe('buildPanel', () => {
 			ozone: series([4, 5, 6], 'μg/m³')
 		});
 		expect(panel?.title).toBe('PM10 · Ozone');
-		expect(panel?.titleShort).toBe('PM10 · O₃');
+		expect(panel?.series[1].shortName).toBe('O₃');
 		expect(panel?.series[0].data).toEqual([1, null, 3]);
 		expect(panel?.unitRight).toBeUndefined();
 	});

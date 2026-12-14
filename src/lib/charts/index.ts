@@ -15,6 +15,9 @@ export {
 } from './CanvasChart.svelte';
 export type { ChartAgreementPoint, ChartAgreementStrip, ChartSeries } from './CanvasChart.svelte';
 
+export { seriesSwatch } from './swatch';
+export type { SeriesSwatch } from './swatch';
+
 export { buildDaylightBands } from './bands';
 export type { DaylightBand } from './bands';
 

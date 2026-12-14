@@ -6,7 +6,7 @@
 	import LogoMark from './logo-mark.svelte';
 
 	// A hand-picked set of the prerendered city pages (see
-	// routes/weather/locations/city-names100.json) — instant navigation targets
+	// routes/weather/locations/city-names100.json): instant navigation targets
 	// that double as SEO entry points.
 	const popularCities: { slug: string; label: string }[] = [
 		{ slug: 'london', label: 'London' },

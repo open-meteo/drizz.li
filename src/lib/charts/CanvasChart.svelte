@@ -168,6 +168,7 @@
 	import { useNow } from '#lib/utils/now.svelte.js';
 
 	import { CHART_COLORS } from './data';
+	import { seriesSwatch } from './swatch';
 
 	// ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -237,6 +238,9 @@
 		subtitle?: string;
 		/** Show the DOM legend row above the canvas */
 		showLegend?: boolean;
+		/** The panel title above the chart is its legend (ChartSeriesTitle), so the
+		 *  PNG export draws its title as that legend instead of as plain text */
+		titleLegend?: boolean;
 		/** Draw a red vertical line at the current time */
 		showNow?: boolean;
 		/** Draw the Open-Meteo.com credit bottom-right */
@@ -279,6 +283,7 @@
 		title,
 		subtitle,
 		showLegend = false,
+		titleLegend = false,
 		showNow = true,
 		showCredit = false,
 		ariaLabel,
@@ -724,11 +729,46 @@
 		ctx.fillRect(0, 0, width, totalH);
 
 		if (title) {
-			ctx.fillStyle = strong;
 			ctx.font = '600 14px system-ui, -apple-system, sans-serif';
 			ctx.textAlign = 'left';
 			ctx.textBaseline = 'middle';
-			ctx.fillText(title, 4, titleH / 2 + 2);
+			const y = titleH / 2 + 2;
+			if (titleLegend) {
+				// the same marks and names as the on-screen title
+				let x = 4;
+				for (const s of series.filter((s) => s.showInLegend !== false)) {
+					const swatch = seriesSwatch(s);
+					const w = swatch.kind === 'dot' ? 10 : 16;
+					if (swatch.kind === 'dash') {
+						ctx.strokeStyle = swatch.color;
+						ctx.lineWidth = 2;
+						ctx.setLineDash([4, 2]);
+						ctx.beginPath();
+						ctx.moveTo(x, y);
+						ctx.lineTo(x + w, y);
+						ctx.stroke();
+						ctx.setLineDash([]);
+					} else {
+						if (swatch.kind === 'scale') {
+							const scale = ctx.createLinearGradient(x, 0, x + w, 0);
+							scale.addColorStop(0, swatch.from);
+							scale.addColorStop(1, swatch.to);
+							ctx.fillStyle = scale;
+						} else {
+							ctx.fillStyle = swatch.color;
+						}
+						ctx.beginPath();
+						ctx.roundRect(x, y - 5, w, 10, 5);
+						ctx.fill();
+					}
+					ctx.fillStyle = strong;
+					ctx.fillText(s.name, x + w + 6, y);
+					x += w + 6 + ctx.measureText(s.name).width + 12;
+				}
+			} else {
+				ctx.fillStyle = strong;
+				ctx.fillText(title, 4, y);
+			}
 		}
 
 		// the plot itself (canvasEl is a dpr-scaled bitmap of the css-sized chart)
@@ -1860,9 +1900,15 @@
 		};
 	});
 
-	function toggleSeries(name: string): void {
+	/** Hides or shows a series, as clicking its legend entry does. */
+	export function toggleSeries(name: string): void {
 		if (hiddenSeries.has(name)) hiddenSeries.delete(name);
 		else hiddenSeries.add(name);
+	}
+
+	/** Whether a series is currently hidden through the legend. */
+	export function isSeriesHidden(name: string): boolean {
+		return hiddenSeries.has(name);
 	}
 
 	function handleKeydown(event: KeyboardEvent): void {

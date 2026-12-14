@@ -35,12 +35,6 @@
 			iconPaths: ['M13 7h8m0 0v8m0-8l-8 8-4-4-6 6']
 		},
 		{
-			title: m.sounding_title,
-			url: '/weather/soundings' as const,
-			route: '/weather/soundings/[location]' as const,
-			iconPaths: soundingIconPaths
-		},
-		{
 			title: m.nav_14day,
 			url: '/weather/14-day' as const,
 			route: '/weather/14-day/[location]' as const,
@@ -80,6 +74,12 @@
 			route: '/weather/historical/[location]' as const,
 			// clock with a counter-clockwise arrow (history)
 			iconPaths: ['M12 8v4l3 2', 'M3.5 9a9 9 0 1 0 2.2-3.6L3 8m0-4.5V8h4.5']
+		},
+		{
+			title: m.sounding_title,
+			url: '/weather/soundings' as const,
+			route: '/weather/soundings/[location]' as const,
+			iconPaths: soundingIconPaths
 		},
 		{
 			title: m.nav_maps,
