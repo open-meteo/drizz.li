@@ -1,6 +1,7 @@
 <script lang="ts">
 	import HistoryIcon from '@lucide/svelte/icons/history';
 	import InfoIcon from '@lucide/svelte/icons/info';
+	import MessageSquarePlusIcon from '@lucide/svelte/icons/message-square-plus';
 	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
 
 	import { page } from '$app/state';
@@ -9,6 +10,7 @@
 
 	import { buildLocationRoute } from '#lib/utils/location.js';
 
+	import { FEEDBACK_URL } from '#lib/feedback.js';
 	import { href, routePath } from '#lib/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -86,6 +88,17 @@
 				<span class="ml-2.5">{link.title()}</span>
 			</a>
 		{/each}
+		<!-- leaves the app for GitHub, so it is never the current page -->
+		<a
+			href={FEEDBACK_URL}
+			target="_blank"
+			rel="noopener noreferrer"
+			class="relative flex items-center rounded-md px-2.5 py-2 text-sm font-medium text-sidebar-foreground opacity-70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:opacity-100"
+			onclick={onClose}
+		>
+			<MessageSquarePlusIcon class="h-4.5 w-5 shrink-0" strokeWidth={1.75} />
+			<span class="ml-2.5">{m.feedback_title()}</span>
+		</a>
 	</nav>
 
 	<nav

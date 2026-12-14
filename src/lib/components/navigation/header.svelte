@@ -1,4 +1,6 @@
 <script lang="ts">
+	import MessageSquarePlusIcon from '@lucide/svelte/icons/message-square-plus';
+
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
@@ -13,6 +15,7 @@
 
 	import LocationSearch from '#lib/components/location/location-search.svelte';
 
+	import { FEEDBACK_URL } from '#lib/feedback.js';
 	import { href, routePath } from '#lib/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -91,6 +94,18 @@
 		</div>
 
 		<div class="ml-auto flex shrink-0 items-center gap-2">
+			<!-- Bug reports and feature requests go to GitHub; on phones the More
+			     sheet carries this link. -->
+			<a
+				class="hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/70 px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex lg:px-3"
+				href={FEEDBACK_URL}
+				target="_blank"
+				rel="noopener noreferrer"
+				title={m.feedback_title()}
+			>
+				<MessageSquarePlusIcon class="size-4.5" strokeWidth={1.75} />
+				<span class="max-lg:sr-only">{m.feedback_title()}</span>
+			</a>
 			<!-- GitHub stays separate from the settings menu while sharing its desktop
 		     control group. It is available in the mobile More sheet instead. -->
 			<a

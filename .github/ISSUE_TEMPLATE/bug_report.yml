@@ -1,0 +1,29 @@
+name: Bug report
+description: Something on drizz.li is broken, looks wrong or shows an error.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you see instead?
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page address
+      description: Copy it from the address bar. It carries the location, the weather model and the view, which is most of what is needed to reproduce the problem.
+      placeholder: https://drizz.li/en/weather/week/berlin/?model=icon_d2
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 146 on Android, Safari on an iPhone 16, Chrome on Windows 11
+  - type: textarea
+    id: details
+    attributes:
+      label: Screenshots and details
+      description: A screenshot helps a lot. If the page showed an error message, open its "Technical details" and paste them here.
