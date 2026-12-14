@@ -24,7 +24,6 @@ export interface PanelVariable {
 
 export interface PanelDef {
 	title: string;
-	titleShort: string;
 	/** Keys of the variables that made it into the chart, in series order. */
 	keys: string[];
 	series: ChartSeries[];
@@ -63,7 +62,6 @@ export function buildPanel(
 	const right = used.find((entry) => entry.unit !== unit);
 	return {
 		title: used.map(({ def }) => def.label).join(' · '),
-		titleShort: used.map(({ def }) => def.short ?? def.label).join(' · '),
 		keys: used.map(({ def }) => def.key),
 		series: used.map(({ def, unit: own, values }) => ({
 			name: def.label,

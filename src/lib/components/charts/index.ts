@@ -8,6 +8,7 @@
  */
 
 export { default as ChartContainer } from './ChartContainer.svelte';
+export { default as ChartSeriesTitle } from './ChartSeriesTitle.svelte';
 export { default as ChartToolbar } from './ChartToolbar.svelte';
 export {
 	downloadChartsPng,

@@ -27,6 +27,7 @@ AGENTS.md
 
 # Local agent/editor config
 .claude/
+/.vscode
 
 # paraglide compiles the message runtime into the source tree
 /src/lib/paraglide

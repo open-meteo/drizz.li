@@ -1,5 +1,8 @@
 <script lang="ts">
 	import ProsePage from '#lib/components/prose-page.svelte';
+
+	import { feedbackLinks } from '#lib/feedback.js';
+	import { href } from '#lib/i18n.js';
 </script>
 
 <ProsePage title="Informazioni su Drizz.li" subtitle="Un piccolo sito meteo open source.">
@@ -22,9 +25,40 @@
 		<a href="https://github.com/open-meteo/drizz.li" target="_blank" rel="noopener">GitHub</a>.
 	</p>
 
-	<h2>Contatti</h2>
+	<h2>Open-Meteo</h2>
 	<p>
-		Domande, riscontri o segnalazioni di bug:
-		<a href="mailto:info@drizz.li">info@drizz.li</a>
+		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> è un'API meteo open
+		source. Raccoglie le previsioni che oltre 15 servizi meteorologici nazionali pubblicano come dati
+		aperti e le offre tramite un'unica interfaccia, gratuita per uso non commerciale e senza chiave API.
+		I suoi modelli raggiungono risoluzioni di un chilometro e l'archivio storico risale al 1940.
+	</p>
+	<p>
+		I dati sono rilasciati con licenza <a
+			href="https://open-meteo.com/en/licence"
+			target="_blank"
+			rel="noopener"
+		>
+			CC BY 4.0
+		</a>
+		e il codice sorgente dell'API è su
+		<a href="https://github.com/open-meteo/open-meteo" target="_blank" rel="noopener">GitHub</a>.
+		Drizz.li usa la stessa API pubblica: tutto ciò che vedi qui puoi integrarlo anche nei tuoi
+		progetti.
+	</p>
+
+	<h2>Feedback</h2>
+	<p>
+		Hai trovato un bug o ti manca qualcosa? Il posto migliore è GitHub, dove anche altri possono
+		seguire e partecipare:
+	</p>
+	<ul>
+		{#each feedbackLinks as link (link.href)}
+			<li><a href={link.href} target="_blank" rel="noopener">{link.label()}</a></li>
+		{/each}
+	</ul>
+	<p>
+		L'indirizzo per questioni legali e di privacy si trova nelle <a href={href('/legal/imprint')}>
+			note legali
+		</a>.
 	</p>
 </ProsePage>

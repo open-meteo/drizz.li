@@ -5,7 +5,11 @@
 
 	import { localDaySpan } from '#lib/utils/date.js';
 
-	import { ChartContainer, downloadChartsPng } from '#lib/components/charts/index.js';
+	import {
+		ChartContainer,
+		ChartSeriesTitle,
+		downloadChartsPng
+	} from '#lib/components/charts/index.js';
 
 	import { CanvasChart, groupRange } from '#lib/charts/index.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -79,15 +83,13 @@
 	interface RenderPanel extends ChartPanel {
 		def: ReturnType<typeof buildPanelDef>;
 		title: string;
-		titleShort: string;
 	}
 
 	let renderPanels = $derived.by((): RenderPanel[] =>
 		panels.map((p) => {
 			const def = buildPanelDef(p.variables, data.hourly, units);
 			const title = def.series.map((s) => s.name).join(' · ');
-			const titleShort = def.series.map((s) => s.shortName ?? s.name).join(' · ');
-			return { ...p, def, title, titleShort };
+			return { ...p, def, title };
 		})
 	);
 
@@ -162,11 +164,12 @@
 						? 'border-t border-border/50'
 						: 'lg:pt-4'} {i === renderPanels.length - 1 ? 'pb-1 lg:pb-4' : ''}"
 				>
-					<div class="mb-0 flex items-center justify-between px-3 lg:mb-0.5 lg:px-0">
-						<h4 class="truncate text-xs font-bold tracking-wide text-muted-foreground uppercase">
-							<span class="hidden lg:inline">{panel.title}</span>
-							<span class="lg:hidden">{panel.titleShort}</span>
-						</h4>
+					<div class="mb-0 px-3 lg:mb-0.5 lg:px-0">
+						<ChartSeriesTitle
+							series={panel.def.series}
+							chart={chartComponents[i]}
+							class="text-xs font-bold tracking-wide text-muted-foreground uppercase"
+						/>
 					</div>
 					<ChartContainer
 						{loading}
@@ -195,7 +198,7 @@
 							yMinRight={panel.def.yMinRight}
 							yMaxRight={panel.def.yMaxRight}
 							showCredit={i === renderPanels.length - 1}
-							showLegend
+							titleLegend
 							height={CHART_HEIGHT}
 							group={CHART_GROUP}
 						/>

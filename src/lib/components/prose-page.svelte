@@ -15,7 +15,7 @@
 	<title>{title} · Drizz.li</title>
 </svelte:head>
 
-<article class="mx-auto max-w-3xl py-2 lg:py-4">
+<article class="max-w-3xl py-2 lg:py-4">
 	<h1 class="text-2xl font-bold tracking-tight lg:text-3xl">{title}</h1>
 	{#if subtitle}
 		<p class="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
@@ -49,6 +49,7 @@
 	.prose-body :global(ul) {
 		margin: 0.6rem 0;
 		padding-left: 1.4rem;
+		list-style: disc;
 	}
 	.prose-body :global(li) {
 		margin: 0.25rem 0;
