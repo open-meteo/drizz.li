@@ -7,7 +7,7 @@ import {
 	localizeHref
 } from '#lib/paraglide/runtime.js';
 
-import locationAliases from './location-aliases.json';
+import pinnedLocations from './location-aliases.json';
 
 import type { GeoLocation } from '#lib/stores/settings.js';
 
@@ -32,17 +32,35 @@ export function buildLocationRoute(location: RoutableLocation): string {
 	if (location.feature_code === 'COORD' || !location.id) {
 		return `${location.latitude.toFixed(4)}N${location.longitude.toFixed(4)}E`;
 	}
-	const locationRoute = geoLocationNameToRoute(location.name);
-	return locationRoute + '_' + location.id;
+	// a pinned city keeps its bare name, whatever language its name arrives in
+	return pinnedSlugs.get(location.id) ?? `${geoLocationNameToRoute(location.name)}_${location.id}`;
 }
 
-// Pin existing popular-city URLs to GeoNames IDs. These aliases are migration
-// entry points; generated routes always retain the ID, regardless of population.
-export function legacyLocationId(slug: string): number | undefined {
-	return Object.hasOwn(locationAliases, slug)
-		? locationAliases[slug as keyof typeof locationAliases]
+/**
+ * The GeoNames ID behind a bare city name. The popular cities keep a URL without
+ * an ID, the same one in every language, and a name alone does not say which
+ * city is meant (two Chinese cities of over a million people are called Suzhou),
+ * so each of those names is pinned to one ID.
+ */
+export function pinnedLocationId(slug: string): number | undefined {
+	return Object.hasOwn(pinnedLocations, slug)
+		? pinnedLocations[slug as keyof typeof pinnedLocations]
 		: undefined;
 }
+
+// Where two names share an ID ("new-york", "new-york-city"), the one listed
+// first is the city's URL and the other redirects to it.
+const pinnedSlugs = new Map<number, string>();
+for (const [slug, id] of Object.entries(pinnedLocations)) {
+	if (!pinnedSlugs.has(id)) pinnedSlugs.set(id, slug);
+}
+
+/**
+ * Whether a location has the same URL in every language. Only pinned cities do:
+ * any other URL carries the city's name in the language of the page.
+ */
+export const hasLanguageNeutralRoute = (location: Pick<GeoLocation, 'id'>): boolean =>
+	pinnedSlugs.has(location.id);
 
 export const coordinateLocation = (latitude: number, longitude: number): GeoLocation => ({
 	id: 0,
@@ -127,7 +145,7 @@ export async function resolveLocationFromRoute({
 		urlLocationId = urlLocation;
 	} else {
 		urlLocationName = urlLocation.includes('-') ? urlLocation.replace(/-/g, ' ') : urlLocation;
-		urlLocationId = legacyLocationId(urlLocation)?.toString();
+		urlLocationId = pinnedLocationId(urlLocation)?.toString();
 	}
 
 	if (urlLocationId) {

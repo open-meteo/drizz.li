@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import popularCities from '../../routes/weather/locations/city-names100.json';
-import { buildLocationRoute, coordinateLocation, legacyLocationId } from './location';
+import { buildLocationRoute, coordinateLocation, pinnedLocationId } from './location';
 
 let resolveLocation: typeof import('./location').resolveLocationFromRoute;
 
@@ -71,7 +71,11 @@ describe('location identity across languages', () => {
 		'keeps London through English → Spanish → English on %s',
 		async (view) => {
 			const fetch = geocoder();
-			const english = await navigate(`/en/weather/${view}/london/?model=test#forecast`, fetch);
+			// a pinned city: one bare URL in every language, reached here from its ID
+			const english = await navigate(
+				`/en/weather/${view}/london_2643743/?model=test#forecast`,
+				fetch
+			);
 			const spanish = await navigate(english.url.href.replace('/en/', '/es/'), fetch);
 			const back = await navigate(spanish.url.href.replace('/es/', '/en/'), fetch);
 			for (const { location, url } of [english, spanish, back]) {
@@ -84,8 +88,9 @@ describe('location identity across languages', () => {
 				expect(url.search).toBe('?model=test');
 				expect(url.hash).toBe('#forecast');
 			}
-			expect(spanish.url.pathname).toBe(`/es/weather/${view}/londres_2643743/`);
-			expect(back.url.pathname).toBe(`/en/weather/${view}/london_2643743/`);
+			expect(english.url.pathname).toBe(`/en/weather/${view}/london/`);
+			expect(spanish.url.pathname).toBe(`/es/weather/${view}/london/`);
+			expect(back.url.pathname).toBe(`/en/weather/${view}/london/`);
 			expect(fetch.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
 				'/v1/get',
 				'/v1/get'
@@ -157,16 +162,35 @@ describe('location identity across languages', () => {
 		});
 	});
 
-	it('keeps IDs for large search results and coordinate routes for GPS', () => {
-		expect(buildLocationRoute(coordinateLocation(51, 0))).toBe('51.0000N0.0000E');
-		expect(
-			buildLocationRoute({ ...coordinateLocation(51, 0), ...london, feature_code: 'PPLC' })
-		).toBe('london_2643743');
+	it('localizes the name of a city that is not pinned and keeps its ID', async () => {
+		const fetch = vi.fn(async (input: RequestInfo | URL) => {
+			const german = new URL(String(input)).searchParams.get('language') === 'de';
+			return Response.json({
+				id: 2886242,
+				name: german ? 'Köln' : 'Cologne',
+				latitude: 50.93333,
+				longitude: 6.95
+			});
+		});
+		const german = await navigate('/de/weather/week/cologne_2886242/', fetch);
+		expect(german.url.pathname).toBe('/de/weather/week/koln_2886242/');
+		const english = await navigate(german.url.href.replace('/de/', '/en/'), fetch);
+		expect(english.url.pathname).toBe('/en/weather/week/cologne_2886242/');
 	});
 
-	it('pins every prerendered city alias to an ID', () => {
-		for (const slug of popularCities) expect(legacyLocationId(slug)).toBeGreaterThan(0);
-		expect(legacyLocationId('london')).toBe(london.id);
-		expect(legacyLocationId('toString')).toBeUndefined();
+	it('builds bare names for pinned cities, IDs for the rest and coordinates for GPS', () => {
+		const city = { ...coordinateLocation(51, 0), feature_code: 'PPLC' };
+		expect(buildLocationRoute(coordinateLocation(51, 0))).toBe('51.0000N0.0000E');
+		expect(buildLocationRoute({ ...city, ...london })).toBe('london');
+		expect(buildLocationRoute({ ...city, ...london, name: 'Londres' })).toBe('london');
+		expect(buildLocationRoute({ ...city, id: 2867714, name: 'München' })).toBe('munchen_2867714');
+		// two pinned names share this ID; the first one listed is the URL
+		expect(buildLocationRoute({ ...city, id: 5128581, name: 'New York' })).toBe('new-york');
+	});
+
+	it('pins every prerendered city to an ID', () => {
+		for (const slug of popularCities) expect(pinnedLocationId(slug)).toBeGreaterThan(0);
+		expect(pinnedLocationId('london')).toBe(london.id);
+		expect(pinnedLocationId('toString')).toBeUndefined();
 	});
 });

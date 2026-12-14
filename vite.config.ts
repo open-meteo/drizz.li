@@ -201,16 +201,10 @@ export default defineConfig({
 						const citiesPath = resolve('src/routes/weather/locations/city-names100.json');
 						const raw = readFileSync(citiesPath, 'utf-8');
 						const cities = JSON.parse(raw);
-						const aliases: Record<string, number> = JSON.parse(
-							readFileSync('src/lib/utils/location-aliases.json', 'utf-8')
-						);
 						if (Array.isArray(cities)) {
 							const cityEntries = locales.flatMap((locale) =>
 								cities.flatMap((c) =>
-									cityRoutes.flatMap((route): `/${string}`[] => [
-										`/${locale}${route}/${c}`,
-										`/${locale}${route}/${c}_${aliases[c]}`
-									])
+									cityRoutes.map((route): `/${string}` => `/${locale}${route}/${c}`)
 								)
 							);
 							// Keep the default wildcard to include other routes

@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { legacyLocationId } from '#lib/utils/location.js';
-
 	import { href } from '#lib/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -131,9 +129,7 @@
 						<li>
 							<a
 								class="text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
-								href={href('/weather/week/[location]', {
-									location: `${city.slug}_${legacyLocationId(city.slug)}`
-								})}
+								href={href('/weather/week/[location]', { location: city.slug })}
 							>
 								{m.city_weather({ city: city.label })}
 							</a>
