@@ -45,8 +45,14 @@ export function markPageReady(): void {
 }
 
 /**
- * Declare a page's readiness. Pass a getter for "my data has arrived". Only
- * ever sets the flag - clearing it is the layout's job (see above).
+ * Declare a page's readiness. Pass a getter for "my current request has
+ * settled", whether with data or with an error. Only ever sets the flag -
+ * clearing it is the layout's job (see above).
+ *
+ * "I have data" is not that: a page stays mounted across a change of location
+ * and still holds the previous forecast, so such a getter is true before the
+ * new request has gone out, never changes when that request fails, and leaves
+ * the layout's loading veil on top of the error message.
  */
 export function reportPageReady(isReady: () => boolean): void {
 	$effect(() => {
