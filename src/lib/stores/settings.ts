@@ -186,6 +186,34 @@ export const storedEnsembleModel = persisted<string>('ensemble_model', 'ncep_gef
 export const storedArchiveModel = persisted<string>('archive_model', 'best_match');
 export const storedSeasonalModel = persisted<string>('seasonal_model', 'best_match');
 
+/** CAMS domain used on the air quality page. */
+export const storedAirQualityDomain = persisted<string>('air_quality_domain', 'auto');
+
+/** Charts of the air quality page, grouped by what reads well on one y-scale. */
+export const defaultAirQualityLayout: ChartPanel[] = [
+	{ id: 'panel-1', variables: ['european_aqi'] },
+	{ id: 'panel-2', variables: ['us_aqi'] },
+	{ id: 'panel-3', variables: ['pm10', 'pm2_5', 'dust'] },
+	{ id: 'panel-4', variables: ['ozone', 'nitrogen_dioxide', 'sulphur_dioxide'] },
+	{ id: 'panel-5', variables: ['carbon_monoxide'] },
+	{
+		id: 'panel-6',
+		variables: [
+			'alder_pollen',
+			'birch_pollen',
+			'grass_pollen',
+			'mugwort_pollen',
+			'olive_pollen',
+			'ragweed_pollen'
+		]
+	}
+];
+
+export const storedAirQualityLayout = persisted<ChartPanel[]>(
+	'air_quality_chart_layout_v1',
+	defaultAirQualityLayout
+);
+
 /** Measurement units, shared across every forecast page and persisted. */
 export interface UnitPrefs {
 	temperature_unit: 'celsius' | 'fahrenheit';
