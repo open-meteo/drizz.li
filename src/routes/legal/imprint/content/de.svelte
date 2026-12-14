@@ -23,9 +23,9 @@
 	</p>
 	<p>
 		Wetter- und Geodaten stammen von
-		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, das nicht mit
-		dieser Seite verbunden ist. Externe Links werden nach bestem Wissen gesetzt; für deren Inhalte
-		sind die jeweiligen Betreiber verantwortlich.
+		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Externe Links
+		werden nach bestem Wissen gesetzt; für deren Inhalte sind die jeweiligen Betreiber
+		verantwortlich.
 	</p>
 	<p class="text-muted-foreground">Massgeblich ist die englische Fassung dieses Impressums.</p>
 </ProsePage>

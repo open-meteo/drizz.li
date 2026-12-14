@@ -22,9 +22,8 @@
 	</p>
 	<p>
 		Los datos meteorológicos y geográficos proceden de
-		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, que no está
-		afiliado a este sitio. Los enlaces externos se ofrecen de buena fe; su contenido es
-		responsabilidad de sus respectivos operadores.
+		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Los enlaces
+		externos se ofrecen de buena fe; su contenido es responsabilidad de sus respectivos operadores.
 	</p>
 	<p class="text-muted-foreground">
 		En caso de discrepancia prevalece la versión inglesa de este aviso legal.

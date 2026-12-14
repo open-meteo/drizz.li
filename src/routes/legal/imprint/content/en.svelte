@@ -22,8 +22,7 @@
 	</p>
 	<p>
 		Weather and geodata are retrieved from
-		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, which is not
-		affiliated with this site. External links are provided in good faith; their content is the
-		responsibility of the respective operators.
+		<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. External links
+		are provided in good faith; their content is the responsibility of the respective operators.
 	</p>
 </ProsePage>
