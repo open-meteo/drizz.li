@@ -142,7 +142,8 @@ export function timelineIntervals(hours: readonly { time: number; hour: string }
 		// Always close the final interval at the last available forecast hour.
 		if (index !== hours.length - 1) {
 			if (Number(hour) % step !== 0) continue;
-			if (previous >= 0 && time - hours[previous].time < step * 3600) continue;
+			// Keep shortened spring intervals. Only hourly zoom needs both autumn marks.
+			if (step > 1 && hours[index - 1]?.hour === hour) continue;
 		}
 		const start = previous < 0 ? Math.max(-1, index - step) : previous;
 		const startTime = hours[start]?.time ?? hours[0].time - 3600;
@@ -153,8 +154,12 @@ export function timelineIntervals(hours: readonly { time: number; hour: string }
 	return intervals;
 }
 
-/** Keep both tiles centred on their timestamps when the last interval is short. */
-export function endpointTileSize(gap: number) {
+/** Fit each tile between its neighbours, even across DST or a partial final interval. */
+export function timelineTileSize(points: readonly { x: number }[], index: number) {
+	const { x } = points[index];
+	const left = points[index - 1]?.x ?? -Infinity;
+	const right = points[index + 1]?.x ?? Infinity;
+	const gap = Math.min(x - left, right - x);
 	return Math.min(TIMELINE_ICON_SIZE, Math.max(1, Math.floor(gap) - 2));
 }
 

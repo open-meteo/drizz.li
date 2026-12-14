@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	TIMELINE_EDGE_INSET,
+	TIMELINE_ICON_SIZE,
 	cardinalDirection,
-	endpointTileSize,
 	isWindDirection,
 	modelColor,
 	modelMean,
 	sanitizeList,
 	timelineConditions,
 	timelineIntervals,
+	timelineTileSize,
 	validDirectionValues
 } from './comparison';
 
@@ -112,8 +114,51 @@ describe('timeline geometry', () => {
 		expect(timelineIntervals(hours.slice(0, 145), 24)).toHaveLength(7);
 	});
 
-	it('shrinks close neighbours equally and leaves normally spaced tiles alone', () => {
-		expect(endpointTileSize(15.5)).toBe(13);
-		expect(endpointTileSize(40)).toBe(26);
+	function zurichHours(start: number, count: number) {
+		const clock = new Intl.DateTimeFormat('en-GB', {
+			timeZone: 'Europe/Zurich',
+			hour: '2-digit',
+			hourCycle: 'h23'
+		});
+		return Array.from({ length: count }, (_, index) => {
+			const time = start / 1000 + index * 3600;
+			return { time, hour: clock.format(time * 1000) };
+		});
+	}
+
+	it.each([3, 8, 24])('keeps the first %i-hour boundary on a 23-hour spring day', (step) => {
+		const spring = zurichHours(Date.UTC(2026, 2, 28, 23), 48);
+		const points = timelineIntervals(spring, step);
+		expect(points[1]).toMatchObject({
+			start: 0,
+			index: step - 1,
+			hour: String(step % 24).padStart(2, '0')
+		});
+		expect(points[2]).toMatchObject({ start: step - 1, index: 2 * step - 1 });
+	});
+
+	it('keeps both autumn readings but only repeats the 02:00 mark at hourly zoom', () => {
+		const autumn = zurichHours(Date.UTC(2026, 9, 24, 22), 6);
+		expect(timelineIntervals(autumn, 1).map((point) => point.hour)).toEqual([
+			'00',
+			'01',
+			'02',
+			'02',
+			'03',
+			'04'
+		]);
+		const points = timelineIntervals(autumn, 2);
+		expect(points.map((point) => point.hour)).toEqual(['00', '02', '04']);
+		expect(points[2]).toMatchObject({ start: 2, index: 5 });
+	});
+
+	it('leaves enough room for the full tile at the mobile right edge', () => {
+		expect(TIMELINE_EDGE_INSET).toBeGreaterThanOrEqual(TIMELINE_ICON_SIZE / 2);
+	});
+
+	it('sizes each tile by its closest neighbour, including short interior intervals', () => {
+		const points = [0, 40, 60, 100, 140, 155.5].map((x) => ({ x }));
+		expect(points.map((_, i) => timelineTileSize(points, i))).toEqual([26, 18, 18, 26, 13, 13]);
+		expect(timelineTileSize([{ x: 10 }], 0)).toBe(26);
 	});
 });

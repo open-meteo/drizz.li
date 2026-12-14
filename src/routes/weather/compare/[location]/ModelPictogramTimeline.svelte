@@ -16,11 +16,11 @@
 	import {
 		TIMELINE_ICON_SIZE as ICON_SIZE,
 		TIMELINE_EDGE_INSET,
-		endpointTileSize,
 		modelColor,
 		modelLabel,
 		timelineConditions,
-		timelineIntervals
+		timelineIntervals,
+		timelineTileSize
 	} from './comparison';
 
 	import type { ModelSeriesData } from '#lib/services/weather.js';
@@ -208,19 +208,12 @@
 	let visiblePoints = $derived.by(() => {
 		const points = columns
 			.filter(({ time }) => time >= viewStart && time <= viewEnd)
-			.map((point) => ({ ...point, x: xForTime(point.time), size: ICON_SIZE }))
+			.map((point) => ({ ...point, x: xForTime(point.time) }))
 			.filter(
 				({ x }) => x >= plotInsetLeft + TIMELINE_EDGE_INSET && x <= width - TIMELINE_EDGE_INSET
 			);
 
-		const last = points.at(-1);
-		const prior = points.at(-2);
-		if (last && prior && last.time === tMax) {
-			const size = endpointTileSize(last.x - prior.x);
-			last.size = size;
-			prior.size = size;
-		}
-		return points;
+		return points.map((point, index) => ({ ...point, size: timelineTileSize(points, index) }));
 	});
 
 	let sunlightSegments = $derived.by((): SunlightSegment[] => {
