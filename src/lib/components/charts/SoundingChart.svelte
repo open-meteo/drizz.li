@@ -254,8 +254,9 @@
 			bind:value={topPressure}
 			class="absolute top-2 left-2 z-10 h-8 cursor-pointer rounded-md border border-border/50 bg-background/95 px-1 text-xs text-muted-foreground hover:border-border focus-visible:outline-2 focus-visible:outline-primary"
 		>
-			{#each TOP_PRESSURES as pressure (pressure)}<option value={pressure}>{pressure} hPa</option
-				>{/each}
+			{#each TOP_PRESSURES as pressure (pressure)}<option value={pressure}>
+					{pressure} hPa
+				</option>{/each}
 		</select>
 		<!-- This custom chart surface supports focus and keyboard exploration without button activation. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -311,13 +312,13 @@
 		>
 			<p class="font-medium tabular-nums">
 				{m.sounding_surface_parcel()} ·
-				<span class="inline-flex items-center gap-1"
-					>CAPE {parcel.cape === null ? '—' : Math.round(parcel.cape)} J/kg</span
-				>
+				<span class="inline-flex items-center gap-1">
+					CAPE {parcel.cape === null ? '—' : Math.round(parcel.cape)} J/kg
+				</span>
 				·
-				<span class="inline-flex items-center gap-1"
-					>CIN {parcel.cin === null ? '—' : Math.round(parcel.cin)} J/kg</span
-				>
+				<span class="inline-flex items-center gap-1">
+					CIN {parcel.cin === null ? '—' : Math.round(parcel.cin)} J/kg
+				</span>
 			</p>
 			<div class="grid text-muted-foreground">
 				{#each [m.sounding_buoyancy_unavailable(), m.sounding_buoyancy_incomplete(), m.sounding_no_lfc()] as status (status)}
@@ -333,13 +334,13 @@
 		</div>
 
 		<div class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-			{#each legend.lines as item (item.name)}<span class="inline-flex items-center gap-1"
-					><span
+			{#each legend.lines as item (item.name)}<span class="inline-flex items-center gap-1">
+					<span
 						class="w-4 border-t-2"
 						style:border-color={item.color}
 						style:border-top-style={item.style}
-					></span>{item.name}</span
-				>{/each}
+					></span>{item.name}
+				</span>{/each}
 		</div>
 		<div class="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 			{#each legend.areas as area (area.name)}
@@ -403,22 +404,26 @@
 			<div class="mt-3 overflow-x-auto">
 				<table class="w-full text-right text-xs tabular-nums">
 					<caption class="sr-only">{m.sounding_table()}</caption>
-					<thead
-						><tr>
+					<thead>
+						<tr>
 							{#each [m.sounding_pressure() + ' (hPa)', m.sounding_height() + ' (m)', m.var_temperature() + ' (' + temperatureUnit(units) + ')', m.var_dew_point() + ' (' + temperatureUnit(units) + ')', m.var_wind() + ' (' + windUnit(units) + ')', m.var_wind_dir() + ' (°)', m.var_cloud() + ' (%)'] as heading (heading)}<th
 									scope="col"
-									class="px-2 py-2">{heading}</th
-								>{/each}
-						</tr></thead
-					>
-					<tbody
-						>{#each levels as level (level.pressure)}<tr class="border-t border-border">
+									class="px-2 py-2"
+								>
+									{heading}
+								</th>{/each}
+						</tr>
+					</thead>
+					<tbody>
+						{#each levels as level (level.pressure)}<tr class="border-t border-border">
 								<th scope="row" class="px-2 py-1.5">{level.pressure}</th>
 								{#each [valueText(level.height, 0), valueText(temperatureDisplay(level.temperature, units)), valueText(temperatureDisplay(level.dewpoint, units)), valueText(windDisplay(level.windSpeed, units)), valueText(level.windDirection, 0), valueText(level.cloudCover, 0)] as value, i (i)}<td
-										class="px-2 py-1.5">{value}</td
-									>{/each}
-							</tr>{/each}</tbody
-					>
+										class="px-2 py-1.5"
+									>
+										{value}
+									</td>{/each}
+							</tr>{/each}
+					</tbody>
 				</table>
 			</div>
 		</details>

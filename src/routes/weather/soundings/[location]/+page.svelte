@@ -7,7 +7,12 @@
 	import { page } from '$app/state';
 
 	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
-	import { setActiveLocation, storedModel, storedUnits } from '#lib/stores/settings.js';
+	import {
+		setActiveLocation,
+		storedModel,
+		storedTimezone,
+		storedUnits
+	} from '#lib/stores/settings.js';
 
 	import { formatZoned } from '#lib/utils/date.js';
 	import { syncSearchParams } from '#lib/utils/url-state.js';
@@ -47,6 +52,11 @@
 
 	let { data }: { data: PageData } = $props();
 	let location = $derived(data.location);
+	// The zone the days and hours are laid out in: the visitor's own when they
+	// picked one in the settings, the location's otherwise. The day's bounds are
+	// needed before anything is requested, so a coordinate location, which has no
+	// zone of its own until the API names one, is laid out in its UTC placeholder.
+	let zone = $derived($storedTimezone !== 'auto' ? $storedTimezone : location.timezone);
 	let mounted = $state(false);
 	let model = $state('best_match');
 	let day = $state('');
@@ -65,7 +75,7 @@
 	let cacheScope = '';
 	let days: Record<string, SoundingForecastResult> = {};
 	let now = $state(Date.now());
-	let today = $derived(formatZoned(new Date(now), location.timezone, 'yyyy-MM-dd'));
+	let today = $derived(formatZoned(new Date(now), zone, 'yyyy-MM-dd'));
 	let firstDay = $derived(addDays(today, -SOUNDING_PAST_DAYS));
 	let lastDay = $derived(addDays(today, SOUNDING_MODELS[model].forecastDays - 1));
 	let profiles = $derived(result?.profiles.filter((profile) => isPlottable(profile)) ?? []);
@@ -83,20 +93,19 @@
 	);
 	let hours = $derived.by(() => {
 		if (!day) return [];
-		const times = soundingHours(day, location.timezone);
+		const times = soundingHours(day, zone);
 		return times.map((time) => {
-			const clock = formatZoned(new Date(time), location.timezone, 'HH');
+			const clock = formatZoned(new Date(time), zone, 'HH');
 			return {
 				time,
 				index: profiles.findIndex((item) => item.time === time),
 				repeated: times.some(
-					(other) =>
-						other !== time && formatZoned(new Date(other), location.timezone, 'HH') === clock
+					(other) => other !== time && formatZoned(new Date(other), zone, 'HH') === clock
 				)
 			};
 		});
 	});
-	let timezone = $derived(result?.timezone ?? location.timezone);
+	let timezone = $derived(result?.timezone ?? zone);
 	let modelLabel = $derived(findModel(model)?.label ?? model);
 	let combined = $derived(model === 'best_match' || model.endsWith('_seamless'));
 	let suggestedCity = $derived(inDomainCity(model));
@@ -131,13 +140,13 @@
 		requestedTime = Number.isFinite(parsed) ? parsed : null;
 		if (rawTime && requestedTime === null) adjusted = true;
 		const instant = new Date(requestedTime ?? Date.now());
-		const desiredDay = formatZoned(instant, location.timezone, 'yyyy-MM-dd');
+		const desiredDay = formatZoned(instant, zone, 'yyyy-MM-dd');
 		day = boundDay(desiredDay);
 		if (day !== desiredDay) {
 			adjusted = true;
 			requestedTime = null;
 		}
-		preferredClock = formatZoned(instant, location.timezone, 'HH:mm');
+		preferredClock = formatZoned(instant, zone, 'HH:mm');
 		const top = Number(url.searchParams.get('top') ?? 100);
 		topPressure = TOP_PRESSURES.some((p) => p === top) ? top : 100;
 	}
@@ -145,17 +154,19 @@
 	$effect(() => {
 		const url = page.url;
 		const loc = location;
+		// read here so a new zone restores the day from the URL like a new place does
+		void zone;
 		if (mounted && loc)
 			untrack(() => {
 				// Shallow URL writes republish the page store with its previous URL.
 				// Only an actual route change should restore state from that URL.
-				const route = `${url.href}|${loc.latitude},${loc.longitude},${loc.timezone}`;
+				const route = `${url.href}|${loc.latitude},${loc.longitude},${zone}`;
 				if (route === observedRoute) return;
 				observedRoute = route;
 				const loadedDay = day;
 				readUrl(url);
 				// Hour-only navigation reuses the current day's profiles.
-				const scope = JSON.stringify([loc.latitude, loc.longitude, loc.timezone, model]);
+				const scope = JSON.stringify([loc.latitude, loc.longitude, zone, model]);
 				if (!loading && day === loadedDay && scope === cacheScope && days[day])
 					selectResult(days[day]);
 			});
@@ -178,7 +189,7 @@
 			? JSON.stringify({
 					latitude: location.latitude,
 					longitude: location.longitude,
-					timezone: location.timezone,
+					timezone: zone,
 					model,
 					date: day,
 					retry
@@ -246,8 +257,7 @@
 	});
 
 	function viewParams() {
-		const time =
-			selectedTime ?? fromZonedTime(`${day}T${preferredClock}:00`, location.timezone).getTime();
+		const time = selectedTime ?? fromZonedTime(`${day}T${preferredClock}:00`, zone).getTime();
 		return {
 			model,
 			time: new Date(time).toISOString(),
@@ -349,12 +359,9 @@
 	}
 </script>
 
-<svelte:head
-	><title>{title} · drizz.li</title><meta
-		name="description"
-		content={m.sounding_description()}
-	/></svelte:head
->
+<svelte:head>
+	<title>{title} · drizz.li</title><meta name="description" content={m.sounding_description()} />
+</svelte:head>
 
 {#snippet heroActions()}<ModelSelector
 		selectedModel={model}
@@ -373,31 +380,33 @@
 		<div class="flex items-center gap-2">
 			<div class="time-strip" role="group" aria-label={m.sounding_day()}>
 				{#each visibleDays as date (date)}
-					{@const instant = fromZonedTime(`${date}T12:00:00`, location.timezone)}
+					{@const instant = fromZonedTime(`${date}T12:00:00`, zone)}
 					<button
 						use:revealSelected={day === date}
 						class="day-button"
 						class:chosen={day === date}
 						aria-pressed={day === date}
-						aria-label={formatZoned(instant, location.timezone, 'EEE d MMM yyyy')}
+						aria-label={formatZoned(instant, zone, 'EEE d MMM yyyy')}
 						onclick={() => changeDay(date)}
 					>
-						<span class="text-xs">{formatZoned(instant, location.timezone, 'EEE')}</span>
-						<span class="text-sm font-semibold"
-							>{formatZoned(
+						<span class="text-xs">{formatZoned(instant, zone, 'EEE')}</span>
+						<span class="text-sm font-semibold">
+							{formatZoned(
 								instant,
-								location.timezone,
+								zone,
 								date.slice(0, 4) === today.slice(0, 4) ? 'd MMM' : 'd MMM yyyy'
-							)}</span
-						>
+							)}
+						</span>
 					</button>
 				{/each}
 			</div>
 			<button
 				class="shrink-0 rounded-md px-3 py-2 text-xs text-muted-foreground"
 				onclick={() => changeDay(today)}
-				disabled={day === today}>{m.day_today()}</button
+				disabled={day === today}
 			>
+				{m.day_today()}
+			</button>
 		</div>
 		<div class="min-h-13">
 			{#if profile && !loading}
@@ -406,8 +415,10 @@
 						class="time-arrow"
 						disabled={hourIndex === 0 && day <= firstDay}
 						onclick={() => stepHour(-1)}
-						aria-label={m.sounding_previous_hour()}>‹</button
+						aria-label={m.sounding_previous_hour()}
 					>
+						‹
+					</button>
 
 					<div class="time-strip" role="group" aria-label={m.sounding_hour()}>
 						{#each hours as hour (hour.time)}
@@ -424,9 +435,9 @@
 								onclick={() => changeHour(hour.index)}
 							>
 								{formatZoned(new Date(hour.time), timezone, 'HH')}
-								{#if hour.repeated}<span class="block text-[9px]"
-										>{formatZoned(new Date(hour.time), timezone, 'zzz')}</span
-									>{/if}
+								{#if hour.repeated}<span class="block text-[9px]">
+										{formatZoned(new Date(hour.time), timezone, 'zzz')}
+									</span>{/if}
 							</button>
 						{/each}
 					</div>
@@ -434,11 +445,13 @@
 						class="time-arrow"
 						disabled={hourIndex === profiles.length - 1 && day >= lastDay}
 						onclick={() => stepHour(1)}
-						aria-label={m.sounding_next_hour()}>›</button
+						aria-label={m.sounding_next_hour()}
 					>
-					<span class="shrink-0 pl-1 text-xs text-muted-foreground" title={timezone}
-						>{formatZoned(new Date(profile.time), timezone, 'zzz')}</span
-					>
+						›
+					</button>
+					<span class="shrink-0 pl-1 text-xs text-muted-foreground" title={timezone}>
+						{formatZoned(new Date(profile.time), timezone, 'zzz')}
+					</span>
 				</div>
 				<p class="sr-only" aria-live="polite">
 					{formatZoned(new Date(profile.time), timezone, 'EEE d MMM yyyy · HH:mm zzz')}
@@ -494,18 +507,21 @@
 					<h2 class="font-semibold">{error?.title ?? m.sounding_empty()}</h2>
 					<p class="mt-2 text-sm text-muted-foreground">{error?.hint ?? m.sounding_empty_hint()}</p>
 					<div class="mt-4 flex flex-wrap gap-3">
-						<button class="rounded-md border border-border px-3 py-2 text-sm" onclick={retryDay}
-							>{m.sounding_retry()}</button
-						>
+						<button class="rounded-md border border-border px-3 py-2 text-sm" onclick={retryDay}>
+							{m.sounding_retry()}
+						</button>
 						{#if model !== 'best_match'}<button
 								class="rounded-md border border-border px-3 py-2 text-sm"
-								onclick={() => changeModel('best_match')}>{m.no_data_best_match()}</button
-							>{/if}
+								onclick={() => changeModel('best_match')}
+							>
+								{m.no_data_best_match()}
+							</button>{/if}
 						{#if suggestedCity}<a
 								class="rounded-md border border-border px-3 py-2 text-sm"
 								href={`${href('/weather/soundings/[location]', { location: suggestedCity.slug })}?${new URLSearchParams(viewParams())}`}
-								>{m.no_data_try_city({ city: suggestedCity.label })}</a
-							>{/if}
+							>
+								{m.no_data_try_city({ city: suggestedCity.label })}
+							</a>{/if}
 					</div>
 					{#if error?.detail}<details class="mt-3 text-xs text-muted-foreground">
 							<summary>{m.error_technical_details()}</summary>
