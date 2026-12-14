@@ -7,8 +7,10 @@
 
 	import { reportPageReady } from '#lib/stores/page-transition.svelte.js';
 	import {
+		defaultMarineLayout,
 		requestTimezone,
 		setActiveLocation,
+		storedMarineLayout,
 		storedMarineModel,
 		storedTimezone,
 		storedUnits
@@ -19,21 +21,22 @@
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
-	import { Label } from '#lib/components/ui/label/index.js';
-	import { Switch } from '#lib/components/ui/switch/index.js';
-
 	import HourGrid from '#lib/components/charts/HourGrid.svelte';
-	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
+	import { ChartContainer } from '#lib/components/charts/index.js';
 
-	import { CanvasChart, type ChartSeries, SERIES_COLORS } from '#lib/charts/index.js';
+	import { CanvasChart } from '#lib/charts/index.js';
+	import { buildPanel } from '#lib/charts/panels.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import { type MarineForecastResult, fetchMarineForecast } from '#lib/services/weather.js';
 
 	import { useHeroActions } from '../../hero.svelte';
 	import { marineModelGroups } from '../../options';
+	import ChartCustomizer from '../../week/[location]/ChartCustomizer.svelte';
+	import MeteogramControls from '../../week/[location]/MeteogramControls.svelte';
 	import ModelSelector from '../../week/[location]/ModelSelector.svelte';
 	import MarineNow, { type WaveReading } from './MarineNow.svelte';
 	import { SEA_STATES, seaState } from './sea-state';
+	import { MARINE_VARIABLES, MARINE_VARIABLE_BY_KEY } from './variables';
 
 	import type { PageData } from './$types';
 
@@ -41,11 +44,12 @@
 
 	// ─── Display State (does NOT trigger data re-fetch) ─────────────────────────
 
-	let showLegend = $state(true);
+	let customizerOpen = $state(false);
 
 	// ─── Data Fetch State ───────────────────────────────────────────────────────
 
-	let chartComponents: CanvasChart[] = $state([]);
+	// charts persist across refetches; entries are null while unmounted
+	let chartComponents: (CanvasChart | null)[] = $state([]);
 	let mounted = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
@@ -68,34 +72,6 @@
 
 	const DEFAULT_MODEL = 'best_match';
 
-	// The charts, grouped by what reads well on one y-scale.
-	const CHART_SPECS: { title: string; vars: [string, string][] }[] = [
-		{
-			title: 'Wave height',
-			vars: [
-				['wave_height', 'Significant'],
-				['wind_wave_height', 'Wind waves'],
-				['swell_wave_height', 'Swell']
-			]
-		},
-		{
-			title: 'Wave period',
-			vars: [
-				['wave_period', 'Mean'],
-				['wind_wave_period', 'Wind waves'],
-				['swell_wave_period', 'Swell']
-			]
-		},
-		{
-			title: 'Sea surface temperature',
-			vars: [['sea_surface_temperature', 'SST']]
-		},
-		{
-			title: 'Ocean current',
-			vars: [['ocean_current_velocity', 'Current']]
-		}
-	];
-
 	// Headings are read for the current hour and the arrow row, never plotted.
 	const DIRECTION_VARS = [
 		'wave_direction',
@@ -104,10 +80,9 @@
 		'ocean_current_direction'
 	];
 
-	const HOURLY_VARS = [
-		...CHART_SPECS.flatMap((spec) => spec.vars.map(([name]) => name)),
-		...DIRECTION_VARS
-	];
+	// Everything a chart can hold is fetched, whatever the layout shows, so
+	// rearranging the charts never waits on the network.
+	const HOURLY_VARS = [...MARINE_VARIABLES.map((variable) => variable.key), ...DIRECTION_VARS];
 
 	let params = $state({
 		model: DEFAULT_MODEL,
@@ -139,9 +114,6 @@
 		if (!mounted || !model) return;
 		syncSearchParams({ model: unlessDefault(model, DEFAULT_MODEL) });
 	});
-
-	// components persist across refetches; entries are null while unmounted
-	let liveCharts = $derived(chartComponents.filter((chart) => chart != null));
 
 	// ─── Data Fetching (only when params.model or the units change) ─────────────
 
@@ -255,59 +227,23 @@
 		return out;
 	});
 
-	interface ChartDef {
-		title?: string;
-		subtitle?: string;
-		unit: string;
-		showCredit: boolean;
-		series: ChartSeries[];
-	}
-
-	// null breaks the line where the model has no water instead of plotting zero
-	const clean = (values: number[]): (number | null)[] =>
-		values.map((v) => (Number.isFinite(v) ? v : null));
-
-	let chartDefs = $derived.by((): ChartDef[] => {
-		if (!fetchedData) return [];
-
-		const defs: ChartDef[] = [];
-
-		for (const spec of CHART_SPECS) {
-			const series: ChartSeries[] = [];
-			let unit = '';
-
-			for (const [si, [varName, label]] of spec.vars.entries()) {
-				const varData = fetchedData.variables[varName];
-				if (!varData) continue;
-				const values = clean(varData.values);
-				if (!values.some((v) => v != null)) continue;
-				if (!unit && varData.unit) unit = varData.unit;
-				series.push({
-					name: label,
-					type: 'line',
-					color: SERIES_COLORS[si % SERIES_COLORS.length],
-					data: values,
-					width: si === 0 ? 2.5 : 1.5,
-					fill: si === 0,
-					fillOpacity: 0.12,
-					format: (v) => `${v.toFixed(1)} ${unit}`.trim()
-				});
-			}
-
-			if (series.length === 0) continue;
-
-			defs.push({
-				title: spec.title,
-				subtitle: unit ? `hourly values (${unit})` : undefined,
-				unit,
-				showCredit: false,
-				series
-			});
-		}
-
-		if (defs.length > 0) defs[defs.length - 1].showCredit = true;
-		return defs;
+	// One chart per panel of the visitor's layout that has data to show.
+	let panels = $derived.by(() => {
+		const variables = fetchedData?.variables;
+		if (!variables) return [];
+		return $storedMarineLayout.flatMap((panel) => {
+			const def = buildPanel(panel.variables, MARINE_VARIABLE_BY_KEY, variables);
+			return def ? [{ id: panel.id, def }] : [];
+		});
 	});
+
+	// each mounted chart paired with its panel title, so the export is labelled
+	let liveCharts = $derived(
+		panels.flatMap((panel, i) => {
+			const chart = chartComponents[i];
+			return chart ? [{ chart, title: panel.def.title }] : [];
+		})
+	);
 </script>
 
 <!-- the wave model picker rides in the layout's location row (see weather/+layout) -->
@@ -375,32 +311,60 @@
 	</div>
 {/if}
 
+{#if fetchedData && !noSeaHere}
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+		<h3 class="text-lg font-bold">{m.meteograms_heading()}</h3>
+		<MeteogramControls
+			charts={liveCharts}
+			group={CHART_GROUP}
+			timestamps={timestampsSec}
+			timezone={fetchedData.timezone}
+			fileName="wave-forecast"
+			onCustomize={() => (customizerOpen = true)}
+		/>
+	</div>
+{/if}
+
 <!-- `relative` lets the placeholder dissolve over the finished charts (skeletonOut) -->
 <div class="relative">
-	{#if fetchedData && !noSeaHere}
+	{#if fetchedData && !noSeaHere && panels.length === 0}
+		<div
+			class="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground"
+		>
+			{m.meteograms_none_before()}
+			<button
+				class="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline"
+				onclick={() => (customizerOpen = true)}
+			>
+				{m.meteograms_none_action()}
+			</button>.
+		</div>
+	{:else if fetchedData && !noSeaHere}
 		<!-- full-bleed graphs until lg / contained card on lg+; titles stay within
 		     the page margins (padded), the graphs bleed to the edges -->
 		<div class="-mx-3 border-y border-border/70 bg-card shadow-sm lg:mx-0 lg:rounded-2xl lg:border">
-			{#each chartDefs as def, i (i)}
+			{#each panels as panel, i (panel.id)}
 				<div class="px-0 pt-1.5 pb-1 lg:px-4 lg:pb-3 {i > 0 ? 'border-t border-border/50' : ''}">
 					<div class="mb-1 px-3 lg:px-0">
-						<h4 class="text-sm font-bold tracking-tight">{def.title}</h4>
-						{#if def.subtitle}
-							<p class="text-xs text-muted-foreground">{def.subtitle}</p>
-						{/if}
+						<h4 class="truncate text-sm font-bold tracking-tight">
+							<span class="hidden lg:inline">{panel.def.title}</span>
+							<span class="lg:hidden">{panel.def.titleShort}</span>
+						</h4>
 					</div>
 					<ChartContainer {loading} chartCount={1} chartHeight={300} minWidth={520} bleed={false}>
 						<CanvasChart
 							bind:this={chartComponents[i]}
 							timestamps={timestampsSec}
 							timezone={fetchedData.timezone}
-							series={def.series}
+							series={panel.def.series}
 							bands={fetchedData.daylightBands}
-							unit={def.unit}
-							showCredit={def.showCredit}
-							windArrows={def.title === 'Wave height' ? waveArrows : []}
-							zeroBaseLeft={def.title !== 'Sea surface temperature'}
-							{showLegend}
+							unit={panel.def.unit}
+							unitRight={panel.def.unitRight}
+							showCredit={i === panels.length - 1}
+							windArrows={panel.def.keys.includes('wave_height') ? waveArrows : []}
+							zeroBaseLeft={panel.def.zeroBaseLeft}
+							yMinRight={panel.def.zeroBaseRight ? 0 : undefined}
+							showLegend
 							height={300}
 							group={CHART_GROUP}
 						/>
@@ -416,22 +380,13 @@
 	{/if}
 </div>
 
-<!-- ─── Toolbar: Controls + Download ───────────────────────────────────────── -->
-
-{#if !noSeaHere}
-	<div class="mt-6 md:mt-10">
-		<ChartToolbar charts={liveCharts} fileName="wave-forecast">
-			{#snippet controls()}
-				<div class="flex items-center gap-2">
-					<Switch id="show_legend" name="Show legend" bind:checked={showLegend} />
-					<Label for="show_legend" class="cursor-pointer text-base leading-none"
-						>{m.legend_show()}</Label
-					>
-				</div>
-			{/snippet}
-		</ChartToolbar>
-	</div>
-{/if}
+<ChartCustomizer
+	open={customizerOpen}
+	onClose={() => (customizerOpen = false)}
+	variables={MARINE_VARIABLES}
+	layout={storedMarineLayout}
+	defaultLayout={defaultMarineLayout}
+/>
 
 <style>
 	/* One blue from near the surface (calm) to the far end of the ramp (high),

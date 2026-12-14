@@ -189,6 +189,19 @@ export const storedSeasonalModel = persisted<string>('seasonal_model', 'best_mat
 /** Wave model used on the marine page. */
 export const storedMarineModel = persisted<string>('marine_model', 'best_match');
 
+/** Charts of the marine page, grouped by what reads well on one y-scale. */
+export const defaultMarineLayout: ChartPanel[] = [
+	{ id: 'panel-1', variables: ['wave_height', 'wind_wave_height', 'swell_wave_height'] },
+	{ id: 'panel-2', variables: ['wave_period', 'wind_wave_period', 'swell_wave_period'] },
+	{ id: 'panel-3', variables: ['sea_surface_temperature'] },
+	{ id: 'panel-4', variables: ['ocean_current_velocity'] }
+];
+
+export const storedMarineLayout = persisted<ChartPanel[]>(
+	'marine_chart_layout_v1',
+	defaultMarineLayout
+);
+
 /** Measurement units, shared across every forecast page and persisted. */
 export interface UnitPrefs {
 	temperature_unit: 'celsius' | 'fahrenheit';
