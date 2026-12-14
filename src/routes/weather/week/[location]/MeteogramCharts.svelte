@@ -1,29 +1,20 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
 
-	import {
-		type ChartPanel,
-		type ChartRangePref,
-		storedChartLayout,
-		storedChartRange
-	} from '#lib/stores/settings.js';
+	import { type ChartPanel, defaultChartLayout, storedChartLayout } from '#lib/stores/settings.js';
 
-	import {
-		formatZoned,
-		getRelativeDayLabel,
-		isSameDayInZone,
-		localDaySpan
-	} from '#lib/utils/date.js';
+	import { formatZoned, getRelativeDayLabel, localDaySpan } from '#lib/utils/date.js';
 
-	import { ChartContainer, downloadChartsPng } from '#lib/components/charts/index.js';
+	import { ChartContainer } from '#lib/components/charts/index.js';
 
-	import { CanvasChart, groupRange } from '#lib/charts/index.js';
+	import { CanvasChart } from '#lib/charts/index.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import { getWeatherIconName } from '../../utils/weather-codes';
 	import ChartCustomizer from './ChartCustomizer.svelte';
+	import MeteogramControls from './MeteogramControls.svelte';
 	import { type FetchedHourly, type WeatherUnits } from './types';
-	import { VARIABLE_BY_KEY, buildPanelDef } from './variables';
+	import { CHART_VARIABLES, VARIABLE_BY_KEY, buildPanelDef } from './variables';
 
 	interface Props {
 		data: FetchedHourly;
@@ -40,23 +31,9 @@
 	const CHART_GROUP = 'week-meteogram';
 
 	let customizerOpen = $state(false);
-	let downloadingPng = $state(false);
-
-	async function downloadPng(): Promise<void> {
-		if (liveCharts.length === 0 || downloadingPng) return;
-		downloadingPng = true;
-		try {
-			// pair each chart with its panel title so the export is labelled
-			const items = renderPanels.map((p, i) => ({ chart: chartComponents[i], title: p.title }));
-			await downloadChartsPng(items, 'week-forecast');
-		} finally {
-			setTimeout(() => (downloadingPng = false), 500);
-		}
-	}
 
 	// Charts persist across data refetches; entries are null while unmounted.
 	let chartComponents: (CanvasChart | null)[] = $state([]);
-	let liveCharts = $derived(chartComponents.filter((chart): chart is CanvasChart => chart != null));
 
 	// Only render panels that hold at least one known variable.
 	let panels = $derived(
@@ -86,69 +63,6 @@
 		const span = localDaySpan(data.hourlyDates, from, days, data.timezone);
 		return span && { start: span.start / 1000, end: span.end / 1000 };
 	}
-
-	function setRangeDays(from: Date, days: number): void {
-		const span = daySpanSec(from, days);
-		if (span == null || liveCharts.length === 0) return;
-		// Charts share the group, so setting the range on one syncs all of them
-		liveCharts[0].setRange(span.start, span.end);
-	}
-
-	/** Drop any zoom and show the whole forecast. */
-	function showFullRange(): void {
-		liveCharts[0]?.resetRange();
-		onResetZoom?.();
-	}
-
-	/** Back to the range the meteograms are configured to open on. */
-	function resetZoom(): void {
-		applyDefaultRange();
-		onResetZoom?.();
-	}
-
-	// ─── Default range ──────────────────────────────────────────────────────────
-
-	/** Days the preference resolves to, or null for the full range. */
-	function rangeDaysFor(pref: ChartRangePref): number | null {
-		if (pref === 'today') return 1;
-		if (pref === '3d') return 3;
-		if (pref === '5d') return 5;
-		if (pref === 'all') return null;
-		// auto: a week of hourly data is unreadable on a phone-width plot
-		const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
-		return phone ? 3 : null;
-	}
-
-	function applyDefaultRange(): void {
-		const days = rangeDaysFor($storedChartRange);
-		if (days == null) liveCharts[0]?.resetRange();
-		else setRangeDays(new Date(), days);
-	}
-
-	// Applied once the charts exist, and again whenever the preference changes -
-	// but never after that, so it can't fight a zoom the user just set by hand.
-	let appliedPref: ChartRangePref | null = null;
-	$effect(() => {
-		const pref = $storedChartRange;
-		if (liveCharts.length === 0 || timestampsSec.length === 0 || appliedPref === pref) return;
-		appliedPref = pref;
-		applyDefaultRange();
-	});
-
-	const now = new Date();
-	// "Selected day" is redundant while today is the selected day, so hide it then
-	let rangePresets = $derived.by(() => {
-		const isToday = isSameDayInZone(now, selectedDay, data.timezone);
-		return [
-			{ label: m.range_today(), apply: () => setRangeDays(new Date(), 1) },
-			...(isToday
-				? []
-				: [{ label: m.range_selected_day(), apply: () => setRangeDays(selectedDay, 1) }]),
-			{ label: m.range_3_days(), apply: () => setRangeDays(new Date(), 3) },
-			{ label: m.range_5_days(), apply: () => setRangeDays(new Date(), 5) },
-			{ label: m.range_all(), apply: () => showFullRange() }
-		];
-	});
 
 	// Soft band drawn on every chart marking the currently selected day
 	let selectedDayHighlight = $derived(daySpanSec(selectedDay, 1) ?? undefined);
@@ -183,32 +97,6 @@
 		return out;
 	});
 
-	// The range the default preference resolves to right now (null = full
-	// range), mirroring CanvasChart.applyRange's clamping so it matches what
-	// setRangeDays actually stored in the group.
-	let defaultRange = $derived.by((): { start: number; end: number } | null => {
-		const days = rangeDaysFor($storedChartRange);
-		if (days == null || timestampsSec.length === 0) return null;
-		const range = daySpanSec(new Date(), days);
-		if (range == null) return null;
-		const tMin = timestampsSec[0];
-		const tMax = timestampsSec[timestampsSec.length - 1];
-		const span = Math.min(range.end - range.start, tMax - tMin);
-		if (span >= tMax - tMin) return null;
-		const s = Math.max(tMin, Math.min(range.start, tMax - span));
-		return { start: s, end: s + span };
-	});
-
-	// True while the shared group shows anything OTHER than the configured
-	// default range - so "Reset zoom" only appears when pressing it would
-	// change something, and follows the preference when it is edited.
-	let zoomActive = $derived.by((): boolean => {
-		const range = groupRange(CHART_GROUP);
-		const def = defaultRange;
-		if (range == null || def == null) return range != null || def != null;
-		return Math.abs(range.start - def.start) > 1 || Math.abs(range.end - def.end) > 1;
-	});
-
 	// ─── Panel definitions ──────────────────────────────────────────────────────
 
 	interface RenderPanel extends ChartPanel {
@@ -223,6 +111,14 @@
 			const title = def.series.map((s) => s.name).join(' · ');
 			const titleShort = def.series.map((s) => s.shortName ?? s.name).join(' · ');
 			return { ...p, def, title, titleShort };
+		})
+	);
+
+	// each mounted chart paired with its panel title, so the export is labelled
+	let liveCharts = $derived(
+		renderPanels.flatMap((p, i) => {
+			const chart = chartComponents[i];
+			return chart ? [{ chart, title: p.title }] : [];
 		})
 	);
 
@@ -250,107 +146,16 @@
 					: ''}
 			</span>
 		</h3>
-		<!-- the controls sit in one row when they fit; once they wrap, the space
-		     between the rows only needs to separate them, not to match the gap
-		     that keeps the groups apart along the row -->
-		<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-			<span class="hidden text-xs text-muted-foreground md:inline">
-				{m.meteograms_zoom_hint()}
-				<kbd class="rounded border border-border bg-muted px-1 py-0.5 font-sans text-[10px]">
-					Ctrl
-				</kbd>
-				{m.meteograms_zoom_hint_end()}
-			</span>
-			<div
-				class="inline-flex items-center rounded-lg bg-muted p-0.5 text-xs font-semibold"
-				role="group"
-				aria-label={m.range_group_aria()}
-			>
-				{#each rangePresets as preset (preset.label)}
-					<button
-						type="button"
-						class="cursor-pointer rounded-md px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm"
-						onclick={preset.apply}
-					>
-						{preset.label}
-					</button>
-				{/each}
-			</div>
-			<!-- On phones the customise/PNG pair always starts its own row instead of
-			     wrapping unpredictably next to the range presets. -->
-			<div class="basis-full md:hidden"></div>
-			<button
-				type="button"
-				class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-				onclick={() => (customizerOpen = true)}
-			>
-				<svg
-					class="h-3.5 w-3.5"
-					fill="none"
-					stroke="currentColor"
-					viewBox="0 0 24 24"
-					stroke-width="2"
-				>
-					<path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4M6 16v4" />
-				</svg>
-				{m.meteograms_customize()}
-			</button>
-			<button
-				type="button"
-				class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-				disabled={liveCharts.length === 0 || downloadingPng}
-				onclick={downloadPng}
-				title={m.chart_download()}
-			>
-				{#if downloadingPng}
-					<svg
-						class="h-3.5 w-3.5 animate-spin"
-						fill="none"
-						stroke="currentColor"
-						viewBox="0 0 24 24"
-						stroke-width="2"
-					>
-						<path d="M21 12a9 9 0 1 1-6.219-8.56" />
-					</svg>
-				{:else}
-					<svg
-						class="h-3.5 w-3.5"
-						fill="none"
-						stroke="currentColor"
-						viewBox="0 0 24 24"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-						<polyline points="7 10 12 15 17 10" />
-						<line x1="12" y1="15" x2="12" y2="3" />
-					</svg>
-				{/if}
-				PNG
-			</button>
-			<!-- Kept last so toggling it wraps onto a new line instead of shifting
-			     the other controls (no layout shift on mobile). -->
-			{#if zoomActive}
-				<button
-					type="button"
-					class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
-					onclick={resetZoom}
-				>
-					<svg
-						class="h-3.5 w-3.5"
-						fill="none"
-						stroke="currentColor"
-						viewBox="0 0 24 24"
-						stroke-width="2"
-					>
-						<path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6" />
-						<path stroke-linecap="round" d="M20 10a8 8 0 0 0-14-4M4 14a8 8 0 0 0 14 4" />
-					</svg>
-					{m.reset_zoom()}
-				</button>
-			{/if}
-		</div>
+		<MeteogramControls
+			charts={liveCharts}
+			group={CHART_GROUP}
+			timestamps={timestampsSec}
+			timezone={data.timezone}
+			{selectedDay}
+			fileName="week-forecast"
+			onCustomize={() => (customizerOpen = true)}
+			{onResetZoom}
+		/>
 	</div>
 
 	{#if renderPanels.length === 0}
@@ -414,4 +219,10 @@
 	{/if}
 </section>
 
-<ChartCustomizer open={customizerOpen} onClose={() => (customizerOpen = false)} />
+<ChartCustomizer
+	open={customizerOpen}
+	onClose={() => (customizerOpen = false)}
+	variables={CHART_VARIABLES}
+	layout={storedChartLayout}
+	defaultLayout={defaultChartLayout}
+/>
