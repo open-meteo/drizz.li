@@ -5,10 +5,6 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
-# Do not add a long Cache-Control for /_app/immutable: rules also apply to the
-# response for a missing file, so a script requested while a deployment is still
-# spreading would stay broken in that browser.
-
 # Not fingerprinted, so a day rather than a year: long enough that a repeat
 # visit pays nothing, short enough that a replaced flag or city tile lands.
 /images/*
