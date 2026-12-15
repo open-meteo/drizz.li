@@ -208,11 +208,11 @@ static host.
 
 ### 3. Caching
 
-`static/_headers` gives the content-hashed bundle under `/_app/immutable/` a
-one-year immutable `Cache-Control`. Without it Workers serves every asset as
-`public, max-age=0, must-revalidate`, so each page load spends a conditional
-request per file to be told nothing changed. HTML deliberately keeps the
-revalidating default.
+Workers serves every asset as `public, max-age=0, must-revalidate`, and
+`static/_headers` gives images, data and the manifest a day instead. The
+content-hashed bundle under `/_app/immutable/` deliberately keeps the default:
+header rules also apply to a 404, so a script requested while a deployment is
+still spreading would stay broken in that browser.
 
 ### 4. Cross-origin isolation (SharedArrayBuffer for the embedded map)
 
