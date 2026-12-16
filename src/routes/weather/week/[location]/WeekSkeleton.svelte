@@ -15,7 +15,12 @@
 	 */
 	import { MediaQuery } from 'svelte/reactivity';
 
-	import { storedChartLayout, storedVariablePrefs } from '#lib/stores/settings.js';
+	import {
+		storedChartLayout,
+		storedDaySummaryCollapsed,
+		storedHourlyTableCollapsed,
+		storedVariablePrefs
+	} from '#lib/stores/settings.js';
 
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
 
@@ -39,6 +44,11 @@
 	const TABLE_TIME_ROW_PX = 48;
 	let enabledTableRows = $derived(Object.values($storedVariablePrefs.table).filter(Boolean).length);
 
+	// A card the visitor keeps folded away arrives as just its heading bar, so
+	// that is all its placeholder reserves.
+	let tableFolded = $derived($storedHourlyTableCollapsed);
+	let summaryFolded = $derived($storedDaySummaryCollapsed);
+
 	// Number of meteogram panels, so the chart area holds its height before the
 	// data arrives.
 	let enabledChartCount = $derived($storedChartLayout.filter((p) => p.variables.length > 0).length);
@@ -59,44 +69,55 @@
 		out:skeletonOut
 		class="-mx-3 overflow-hidden border-y border-border/70 bg-card shadow-sm md:mx-0 md:rounded-2xl md:border"
 	>
+		<!-- same rows as the real toolbar: below sm the controls sit under the
+		     heading, and they are gone while the table is folded away -->
 		<div
-			class="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/40 px-4 py-2.5"
+			class="flex flex-wrap items-center gap-2 bg-muted/40 px-4 py-2.5 {tableFolded
+				? ''
+				: 'border-b border-border/70'}"
 		>
-			<div class="h-6 w-44 animate-pulse rounded bg-muted"></div>
-			<div class="flex items-center gap-2">
-				<div class="h-8 w-24 animate-pulse rounded-lg bg-muted"></div>
-				<div class="h-8 w-20 animate-pulse rounded-lg bg-muted"></div>
-			</div>
+			<div class="mr-auto h-6 w-44 animate-pulse rounded bg-muted"></div>
+			{#if !tableFolded}
+				<div class="flex items-center gap-2 max-sm:order-last max-sm:basis-full">
+					<div class="h-8 w-24 animate-pulse rounded-lg bg-muted"></div>
+					<div class="h-8 w-20 animate-pulse rounded-lg bg-muted"></div>
+				</div>
+			{/if}
+			<div class="h-8 w-8 animate-pulse rounded-lg bg-muted"></div>
 		</div>
 		<!-- one placeholder per row the real table will render, so the body reads
 		     as a loading table rather than a blank panel -->
-		<div class="divide-y divide-border/50">
-			<!-- the time + daylight row, which is taller than the variable rows -->
-			<div class="flex items-center gap-4 px-4" style="height: {TABLE_TIME_ROW_PX}px">
-				<div class="h-3.5 w-14 shrink-0 animate-pulse rounded bg-muted"></div>
-				<div class="h-5 flex-1 animate-pulse rounded bg-muted/70"></div>
-			</div>
-			{#each { length: enabledTableRows } as _, i (i)}
-				<div class="flex items-center gap-4 px-4" style="height: {tableRowPx}px">
+		{#if !tableFolded}
+			<div class="divide-y divide-border/50">
+				<!-- the time + daylight row, which is taller than the variable rows -->
+				<div class="flex items-center gap-4 px-4" style="height: {TABLE_TIME_ROW_PX}px">
 					<div class="h-3.5 w-14 shrink-0 animate-pulse rounded bg-muted"></div>
-					<div class="h-3.5 flex-1 animate-pulse rounded bg-muted/70"></div>
+					<div class="h-5 flex-1 animate-pulse rounded bg-muted/70"></div>
 				</div>
-			{/each}
-		</div>
+				{#each { length: enabledTableRows } as _, i (i)}
+					<div class="flex items-center gap-4 px-4" style="height: {tableRowPx}px">
+						<div class="h-3.5 w-14 shrink-0 animate-pulse rounded bg-muted"></div>
+						<div class="h-3.5 flex-1 animate-pulse rounded bg-muted/70"></div>
+					</div>
+				{/each}
+			</div>
+		{/if}
 	</div>
 {:else if part === 'summary'}
 	<!-- Same footprint as the written forecast, so it doesn't shove the
 	     meteograms down when it arrives. The heights are measured from the real
-	     card at each breakpoint (410 / 364 / 340 / 248 px): below md the
+	     card at each breakpoint (418 / 372 / 348 / 256 px): below md the
 	     narrative is clamped to five lines with a fixed toggle row and from lg up
 	     the sun/moon column is the taller side, so those three are exact whatever
 	     the forecast says. Only md is a judgement call - the text runs free there
-	     and the card measures 291 to 364 px across a week, so this is the middle
+	     and the card measures 299 to 372 px across a week, so this is the middle
 	     of that range. The sun/moon grid reflows at sm, md and lg, which is why
-	     all four are needed. -->
+	     all four are needed. Folded away, the card is its heading bar alone. -->
 	<section class="mt-6" out:skeletonOut>
 		<div
-			class="h-102.5 animate-pulse rounded-2xl border border-border/70 bg-card sm:h-91 md:h-85 lg:h-62"
+			class="animate-pulse rounded-2xl border border-border/70 bg-card {summaryFolded
+				? 'h-13.5'
+				: 'h-104.5 sm:h-93 md:h-87 lg:h-64'}"
 		></div>
 	</section>
 {:else}

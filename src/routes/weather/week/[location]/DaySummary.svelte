@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { storedDaySummaryCollapsed } from '#lib/stores/settings.js';
+
 	import { formatZoned, getRelativeDayLabel } from '#lib/utils/date.js';
 
 	import * as m from '#lib/paraglide/messages.js';
@@ -105,6 +107,9 @@
 	// length - so the card is the same height before and after the fetch, and the
 	// skeleton can match it exactly. From md up nothing is clamped.
 
+	// persisted: the card folded away, leaving only its heading
+	let collapsed = $derived($storedDaySummaryCollapsed);
+
 	let expanded = $state(false);
 	let textEl = $state<HTMLParagraphElement>();
 	let overflows = $state(false);
@@ -132,7 +137,11 @@
 	<div
 		class="-mx-3 overflow-hidden border-y border-border/70 bg-card shadow-sm md:mx-0 md:rounded-2xl md:border"
 	>
-		<div class="border-b border-border/70 bg-muted/40 px-4 py-2.5">
+		<div
+			class="flex items-center justify-between gap-2 bg-muted/40 px-4 py-2.5 {collapsed
+				? ''
+				: 'border-b border-border/70'}"
+		>
 			<h3 class="text-base font-bold">
 				{formatZoned(selectedDay, timezone, 'EEEE')}
 				<span class="font-semibold text-muted-foreground">
@@ -141,9 +150,35 @@
 						: ` (${relLabel})`}
 				</span>
 			</h3>
+			<button
+				class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+				onclick={() => storedDaySummaryCollapsed.set(!collapsed)}
+				aria-expanded={!collapsed}
+				aria-controls="day-summary"
+				aria-label={collapsed ? m.summary_expand() : m.summary_collapse()}
+				title={collapsed ? m.summary_expand() : m.summary_collapse()}
+			>
+				<!-- chevron: down to unfold, up to fold -->
+				<svg
+					class="h-4 w-4 transition-transform {collapsed ? '' : 'rotate-180'}"
+					fill="none"
+					stroke="currentColor"
+					viewBox="0 0 24 24"
+					stroke-width="2"
+				>
+					<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+				</svg>
+			</button>
 		</div>
 
-		<div class="grid gap-4 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-6">
+		<!-- Folded away it is hidden, not removed (the attribute, since a class
+		     would have to beat `grid`): the clamp measurement bound to the text
+		     picks up again by itself when it is shown. -->
+		<div
+			id="day-summary"
+			hidden={collapsed}
+			class="grid gap-4 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-6"
+		>
 			<div class="narrative">
 				{#if sentences.length > 0}
 					<p
