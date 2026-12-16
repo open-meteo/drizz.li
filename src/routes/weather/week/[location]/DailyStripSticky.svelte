@@ -84,6 +84,8 @@
 	let flipOn = $state(false);
 	let flipReady = $state(false);
 	let scrub = $derived(flipOn && flipReady && !compact);
+	// scrub path only: the collapse has begun (the sentinel has started to leave)
+	let underWay = $state(false);
 	// Which way the layout has just switched, for the moment the corners take
 	// to settle (see the stylesheet).
 	let settle = $state<'in' | 'out' | null>(null);
@@ -253,7 +255,9 @@
 			// scrollport: from there on the strip is laid out compact.
 			const exited = new IntersectionObserver(
 				([entry]) => {
-					const exitedNow = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0) + 0.5;
+					const rootTop = entry.rootBounds?.top ?? 0;
+					underWay = entry.boundingClientRect.top < rootTop - 0.5;
+					const exitedNow = entry.boundingClientRect.bottom <= rootTop + 0.5;
 					if (exitedNow === compact) return;
 					compact = exitedNow;
 					if (!flipReady) return;
@@ -429,6 +433,7 @@
 	class:stuck
 	class:flip-on={flipOn}
 	class:scrub
+	class:under-way={underWay}
 	class:settle-in={settle === 'in'}
 	class:settle-out={settle === 'out'}
 	class:dragging
@@ -457,24 +462,26 @@
 					aria-label={m.strip_past_aria()}
 					title={m.strip_past_aria()}
 				>
-					<div class="cell-clip">
-						<div
-							class="cell-face flex flex-col items-center justify-center bg-primary/5 transition-colors group-hover:bg-primary/10"
-						>
-							<div class="side-body flip flex flex-col items-center gap-0.5">
-								<span class="inline-flex items-baseline gap-0.5">
-									<svg
-										class="h-3 w-3 translate-y-px"
-										fill="none"
-										stroke="currentColor"
-										viewBox="0 0 24 24"
-										stroke-width="2.5"
-									>
-										<path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" />
-									</svg>
-									<span class="text-sm leading-none font-extrabold">3</span>
-								</span>
-								<span class="text-[9px] leading-tight font-semibold">{m.strip_past_label()}</span>
+					<div class="cell-window">
+						<div class="cell-clip">
+							<div
+								class="cell-face flex flex-col items-center justify-center bg-primary/5 transition-colors group-hover:bg-primary/10"
+							>
+								<div class="side-body flip flex flex-col items-center gap-0.5">
+									<span class="inline-flex items-baseline gap-0.5">
+										<svg
+											class="h-3 w-3 translate-y-px"
+											fill="none"
+											stroke="currentColor"
+											viewBox="0 0 24 24"
+											stroke-width="2.5"
+										>
+											<path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" />
+										</svg>
+										<span class="text-sm leading-none font-extrabold">3</span>
+									</span>
+									<span class="text-[9px] leading-tight font-semibold">{m.strip_past_label()}</span>
+								</div>
 							</div>
 						</div>
 						<div class="cell-rim-clip"><div class="cell-rim"></div></div>
@@ -490,39 +497,41 @@
 					aria-label={m.strip_history_aria()}
 					title={m.strip_history_title()}
 				>
-					<div class="cell-clip">
-						<div
-							class="cell-face flex flex-col items-center justify-center bg-card transition-colors group-hover:bg-primary/5"
-						>
-							<!-- corner arrow: this is a link to another page, unlike the dashed
-					     load buttons that extend the strip in place -->
-							<svg
-								class="absolute top-1 right-1 h-2.5 w-2.5 opacity-70"
-								fill="none"
-								stroke="currentColor"
-								viewBox="0 0 24 24"
-								stroke-width="2.5"
+					<div class="cell-window">
+						<div class="cell-clip">
+							<div
+								class="cell-face flex flex-col items-center justify-center bg-card transition-colors group-hover:bg-primary/5"
 							>
-								<path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8" />
-							</svg>
-							<div class="side-body flip flex flex-col items-center gap-0.5">
+								<!-- corner arrow: this is a link to another page, unlike the dashed
+					     load buttons that extend the strip in place -->
 								<svg
-									class="h-4 w-4"
+									class="absolute top-1 right-1 h-2.5 w-2.5 opacity-70"
 									fill="none"
 									stroke="currentColor"
 									viewBox="0 0 24 24"
-									stroke-width="2"
+									stroke-width="2.5"
 								>
-									<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2" />
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										d="M3.5 9a9 9 0 1 0 2.2-3.6L3 8m0-4.5V8h4.5"
-									/>
+									<path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8" />
 								</svg>
-								<span class="text-[9px] leading-tight font-semibold">
-									{m.strip_history_label()}
-								</span>
+								<div class="side-body flip flex flex-col items-center gap-0.5">
+									<svg
+										class="h-4 w-4"
+										fill="none"
+										stroke="currentColor"
+										viewBox="0 0 24 24"
+										stroke-width="2"
+									>
+										<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2" />
+										<path
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											d="M3.5 9a9 9 0 1 0 2.2-3.6L3 8m0-4.5V8h4.5"
+										/>
+									</svg>
+									<span class="text-[9px] leading-tight font-semibold">
+										{m.strip_history_label()}
+									</span>
+								</div>
 							</div>
 						</div>
 						<div class="cell-rim-clip"><div class="cell-rim"></div></div>
@@ -598,11 +607,11 @@
 						     button — rides along with the card -->
 						<div class="strip-cellwrap">
 							<!-- The button is only the box that moves. The card itself is the
-							     face; the clip around it is a window that slides up while the
-							     face slides back down by as much, which shortens the card. Its
+							     face; around it is a window that slides up while the face
+							     slides back down by as much, which shortens the card. Its
 							     border is in two pieces for that: the rim stays with the face,
-							     the foot (the bottom corners) with the window (see the scrub
-							     CSS). -->
+							     the foot (the bottom corners) with the window. Both sit beside
+							     the clip, not in it (see the scrub CSS). -->
 							<button
 								type="button"
 								class="strip-cell flip relative block shrink-0 cursor-pointer rounded-xl {selected
@@ -614,152 +623,156 @@
 								aria-current={isToday ? 'date' : undefined}
 								onclick={() => onSelectDay(time, index)}
 							>
-								<div class="cell-clip">
-									<div
-										class="cell-face flex flex-col items-center justify-start gap-0.5 px-1 {selected
-											? 'bg-primary/10'
-											: isToday
-												? 'bg-primary/4'
-												: 'bg-card'}"
-									>
-										<!-- weekday drifts to the left edge and the date fades in at the
+								<div class="cell-window">
+									<div class="cell-clip">
+										<div
+											class="cell-face flex flex-col items-center justify-start gap-0.5 px-1 {selected
+												? 'bg-primary/10'
+												: isToday
+													? 'bg-primary/4'
+													: 'bg-card'}"
+										>
+											<!-- weekday drifts to the left edge and the date fades in at the
 							     right edge as the cards collapse (flex spacers driven by --rel) -->
-										<span
-											class="dow-row flex w-full items-baseline px-0.5 font-semibold tracking-wide whitespace-nowrap {selected
-												? 'text-primary'
-												: ''}"
-										>
-											<span class="dow-spacer"></span>
-											<span class="dow-name flip flip-text">
-												{formatZoned(time, daily.timezone, 'EEE').toUpperCase()}
-											</span>
-											<span class="dow-mid"></span>
 											<span
-												class="date-inline flip flip-text text-right font-medium tabular-nums text-muted-foreground"
+												class="dow-row flex w-full items-baseline px-0.5 font-semibold tracking-wide whitespace-nowrap {selected
+													? 'text-primary'
+													: ''}"
 											>
-												{formatZoned(time, daily.timezone, 'd')}
+												<span class="dow-spacer"></span>
+												<span class="dow-name flip flip-text">
+													{formatZoned(time, daily.timezone, 'EEE').toUpperCase()}
+												</span>
+												<span class="dow-mid"></span>
+												<span
+													class="date-inline flip flip-text text-right font-medium tabular-nums text-muted-foreground"
+												>
+													{formatZoned(time, daily.timezone, 'd')}
+												</span>
+												<span class="dow-spacer"></span>
 											</span>
-											<span class="dow-spacer"></span>
-										</span>
 
-										<span
-											class="rel-label leading-[1.25] whitespace-nowrap {isToday
-												? 'font-semibold text-primary/80'
-												: 'text-muted-foreground'}"
-										>
-											{relLabel}
-										</span>
+											<span
+												class="rel-label leading-[1.25] whitespace-nowrap {isToday
+													? 'font-semibold text-primary/80'
+													: 'text-muted-foreground'}"
+											>
+												{relLabel}
+											</span>
 
-										<!-- Two centered rows: day + night icons, then day + night temps.
+											<!-- Two centered rows: day + night icons, then day + night temps.
 							     Both stay perfectly centered when compact (the night icon melts
 							     away and the day icon re-centers on its own); when full, small
 							     k-driven nudges line each temp up under its icon. -->
-										<div class="icon-row flex w-full items-center justify-center">
-											<div class="icon-wrap flip">
-												<svg class="day-icon fill-foreground">
-													<title>{getWeatherDescription(dayCode)}</title>
+											<div class="icon-row flex w-full items-center justify-center">
+												<div class="icon-wrap flip">
+													<svg class="day-icon fill-foreground">
+														<title>{getWeatherDescription(dayCode)}</title>
+														<use
+															xlink:href="/images/weather-icons/{getWeatherIconName(
+																dayCode,
+																true
+															)}.svg#Layer_1"
+														></use>
+													</svg>
+												</div>
+												<svg class="night-icon self-end fill-foreground/60">
+													<title>{getWeatherDescription(nightCode)}</title>
 													<use
 														xlink:href="/images/weather-icons/{getWeatherIconName(
-															dayCode,
-															true
+															nightCode,
+															false
 														)}.svg#Layer_1"
 													></use>
 												</svg>
 											</div>
-											<svg class="night-icon self-end fill-foreground/60">
-												<title>{getWeatherDescription(nightCode)}</title>
-												<use
-													xlink:href="/images/weather-icons/{getWeatherIconName(
-														nightCode,
-														false
-													)}.svg#Layer_1"
-												></use>
-											</svg>
-										</div>
 
-										<div class="flex w-full items-baseline justify-center gap-0.5 leading-none">
-											<span
-												class="temp-max flip flip-text rounded-md font-extrabold tabular-nums"
-												style="--temp-bg:{maxStyle.bg};color:{maxStyle.fg}"
-											>
-												{tempMax.toFixed(0)}°
-											</span>
-											<span
-												class="temp-min flip flip-text font-semibold tabular-nums text-muted-foreground"
-											>
-												{tempMin.toFixed(0)}°
-											</span>
-										</div>
-
-										<div
-											class="detail-row flex w-full flex-col items-center gap-0.5 overflow-hidden text-[10px] tabular-nums text-muted-foreground md:text-[11px]"
-										>
-											<!-- sunshine bar (desktop full cards only, like the old day cards) -->
-											<div
-												class="hidden w-full items-center gap-1 px-0.5 md:my-0.5 md:flex {lowSun
-													? 'opacity-45'
-													: ''}"
-											>
-												<svg class="shrink-0" width="14" height="14" style="fill:{sunColor}">
-													<use xlink:href="/images/weather-icons/wi-day-sunny.svg#Layer_1"></use>
-												</svg>
-												<div class="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
-													<div
-														class="h-full rounded-full"
-														style="width:{sunPct}%;background-color:{sunColor}"
-													></div>
-												</div>
-												<span class="font-medium">
-													{Number((sunDuration ?? 0) / 3600).toFixed(0)}h
+											<div class="flex w-full items-baseline justify-center gap-0.5 leading-none">
+												<span
+													class="temp-max flip flip-text rounded-md font-extrabold tabular-nums"
+													style="--temp-bg:{maxStyle.bg};color:{maxStyle.fg}"
+												>
+													{tempMax.toFixed(0)}°
+												</span>
+												<span
+													class="temp-min flip flip-text font-semibold tabular-nums text-muted-foreground"
+												>
+													{tempMin.toFixed(0)}°
 												</span>
 											</div>
 
-											<!-- precip + wind: stacked on mobile, one row on md+ (old card style) -->
-											<div class="flex w-full flex-col items-center gap-px md:gap-0.5">
-												<span
-													class="inline-flex items-center gap-1 {lowPrecip ? 'opacity-40' : ''}"
+											<div
+												class="detail-row flex w-full flex-col items-center gap-0.5 overflow-hidden text-[10px] tabular-nums text-muted-foreground md:text-[11px]"
+											>
+												<!-- sunshine bar (desktop full cards only, like the old day cards) -->
+												<div
+													class="hidden w-full items-center gap-1 px-0.5 md:my-0.5 md:flex {lowSun
+														? 'opacity-45'
+														: ''}"
 												>
-													<svg class="fill-sky-500" width="16" height="16">
-														<use xlink:href="/images/weather-icons/wi-raindrop.svg#Layer_1"></use>
+													<svg class="shrink-0" width="14" height="14" style="fill:{sunColor}">
+														<use xlink:href="/images/weather-icons/wi-day-sunny.svg#Layer_1"></use>
 													</svg>
-													<span class="whitespace-nowrap">
-														{Number(precipSum ?? 0).toFixed(precipSum >= 10 ? 0 : 1)}<span
-															class="detail-unit"
-														>
-															{getPrecipUnit(units)}
+													<div class="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+														<div
+															class="h-full rounded-full"
+															style="width:{sunPct}%;background-color:{sunColor}"
+														></div>
+													</div>
+													<span class="font-medium">
+														{Number((sunDuration ?? 0) / 3600).toFixed(0)}h
+													</span>
+												</div>
+
+												<!-- precip + wind: stacked on mobile, one row on md+ (old card style) -->
+												<div class="flex w-full flex-col items-center gap-px md:gap-0.5">
+													<span
+														class="inline-flex items-center gap-1 {lowPrecip ? 'opacity-40' : ''}"
+													>
+														<svg class="fill-sky-500" width="16" height="16">
+															<use xlink:href="/images/weather-icons/wi-raindrop.svg#Layer_1"></use>
+														</svg>
+														<span class="whitespace-nowrap">
+															{Number(precipSum ?? 0).toFixed(precipSum >= 10 ? 0 : 1)}<span
+																class="detail-unit"
+															>
+																{getPrecipUnit(units)}
+															</span>
 														</span>
 													</span>
-												</span>
-												<span class="inline-flex items-center gap-1 {lowWind ? 'opacity-40' : ''}">
-													{#if windDir != null && !isNaN(windDir)}
-														<span
-															class="hidden shrink-0 md:inline-flex md:-mr-1"
-															style="transform: {getWindArrowRotation(windDir)}"
-														>
-															<svg class="fill-muted-foreground" width="25" height="25">
-																<use
-																	xlink:href="/images/weather-icons/wi-direction-down.svg#Layer_1"
+													<span
+														class="inline-flex items-center gap-1 {lowWind ? 'opacity-40' : ''}"
+													>
+														{#if windDir != null && !isNaN(windDir)}
+															<span
+																class="hidden shrink-0 md:inline-flex md:-mr-1"
+																style="transform: {getWindArrowRotation(windDir)}"
+															>
+																<svg class="fill-muted-foreground" width="25" height="25">
+																	<use
+																		xlink:href="/images/weather-icons/wi-direction-down.svg#Layer_1"
+																	></use>
+																</svg>
+															</span>
+															<svg class="fill-muted-foreground md:hidden" width="16" height="16">
+																<use xlink:href="/images/weather-icons/wi-strong-wind.svg#Layer_1"
 																></use>
 															</svg>
-														</span>
-														<svg class="fill-muted-foreground md:hidden" width="16" height="16">
-															<use xlink:href="/images/weather-icons/wi-strong-wind.svg#Layer_1"
-															></use>
-														</svg>
-													{:else}
-														<svg class="fill-muted-foreground" width="16" height="16">
-															<use xlink:href="/images/weather-icons/wi-strong-wind.svg#Layer_1"
-															></use>
-														</svg>
-													{/if}
-													<!-- "21 (44)": parenthesised gusts, the yr.no / METAR convention —
+														{:else}
+															<svg class="fill-muted-foreground" width="16" height="16">
+																<use xlink:href="/images/weather-icons/wi-strong-wind.svg#Layer_1"
+																></use>
+															</svg>
+														{/if}
+														<!-- "21 (44)": parenthesised gusts, the yr.no / METAR convention —
 										     a hyphen here read as a range instead -->
-													<span class="whitespace-nowrap">
-														{windMax?.toFixed(0) ?? '-'}<span class="hidden opacity-70 md:inline">
-															&nbsp;({gustMax?.toFixed(0) ?? '-'})
-														</span><span class="detail-unit">{getWindUnit(units)}</span>
+														<span class="whitespace-nowrap">
+															{windMax?.toFixed(0) ?? '-'}<span class="hidden opacity-70 md:inline">
+																&nbsp;({gustMax?.toFixed(0) ?? '-'})
+															</span><span class="detail-unit">{getWindUnit(units)}</span>
+														</span>
 													</span>
-												</span>
+												</div>
 											</div>
 										</div>
 									</div>
@@ -846,24 +859,28 @@
 						aria-label={m.strip_extend_aria()}
 						title={m.strip_extend_aria()}
 					>
-						<div class="cell-clip">
-							<div
-								class="cell-face flex flex-col items-center justify-center bg-primary/5 transition-colors group-hover:bg-primary/10"
-							>
-								<div class="side-body flip flex flex-col items-center gap-0.5">
-									<span class="inline-flex items-baseline gap-0.5">
-										<span class="text-sm leading-none font-extrabold">15</span>
-										<svg
-											class="h-3 w-3 translate-y-px"
-											fill="none"
-											stroke="currentColor"
-											viewBox="0 0 24 24"
-											stroke-width="2.5"
-										>
-											<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-										</svg>
-									</span>
-									<span class="text-[9px] leading-tight font-semibold">{m.strip_days_label()}</span>
+						<div class="cell-window">
+							<div class="cell-clip">
+								<div
+									class="cell-face flex flex-col items-center justify-center bg-primary/5 transition-colors group-hover:bg-primary/10"
+								>
+									<div class="side-body flip flex flex-col items-center gap-0.5">
+										<span class="inline-flex items-baseline gap-0.5">
+											<span class="text-sm leading-none font-extrabold">15</span>
+											<svg
+												class="h-3 w-3 translate-y-px"
+												fill="none"
+												stroke="currentColor"
+												viewBox="0 0 24 24"
+												stroke-width="2.5"
+											>
+												<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+											</svg>
+										</span>
+										<span class="text-[9px] leading-tight font-semibold">
+											{m.strip_days_label()}
+										</span>
+									</div>
 								</div>
 							</div>
 							<div class="cell-rim-clip"><div class="cell-rim"></div></div>
@@ -879,35 +896,37 @@
 						aria-label={m.strip_seasonal_aria()}
 						title={m.strip_seasonal_title()}
 					>
-						<div class="cell-clip">
-							<div
-								class="cell-face flex flex-col items-center justify-center bg-card transition-colors group-hover:bg-primary/5"
-							>
-								<!-- corner arrow: this is a link to another page, unlike the dashed
-					     load buttons that extend the strip in place -->
-								<svg
-									class="absolute top-1 right-1 h-2.5 w-2.5 opacity-70"
-									fill="none"
-									stroke="currentColor"
-									viewBox="0 0 24 24"
-									stroke-width="2.5"
+						<div class="cell-window">
+							<div class="cell-clip">
+								<div
+									class="cell-face flex flex-col items-center justify-center bg-card transition-colors group-hover:bg-primary/5"
 								>
-									<path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8" />
-								</svg>
-								<div class="side-body flip flex flex-col items-center gap-0.5">
+									<!-- corner arrow: this is a link to another page, unlike the dashed
+					     load buttons that extend the strip in place -->
 									<svg
-										class="h-4 w-4"
+										class="absolute top-1 right-1 h-2.5 w-2.5 opacity-70"
 										fill="none"
 										stroke="currentColor"
 										viewBox="0 0 24 24"
-										stroke-width="2"
+										stroke-width="2.5"
 									>
-										<path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 7-7" />
-										<path stroke-linecap="round" stroke-linejoin="round" d="M16 8h5v5" />
+										<path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M9 7h8v8" />
 									</svg>
-									<span class="text-[9px] leading-tight font-semibold">
-										{m.strip_seasonal_label()}
-									</span>
+									<div class="side-body flip flex flex-col items-center gap-0.5">
+										<svg
+											class="h-4 w-4"
+											fill="none"
+											stroke="currentColor"
+											viewBox="0 0 24 24"
+											stroke-width="2"
+										>
+											<path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 7-7" />
+											<path stroke-linecap="round" stroke-linejoin="round" d="M16 8h5v5" />
+										</svg>
+										<span class="text-[9px] leading-tight font-semibold">
+											{m.strip_seasonal_label()}
+										</span>
+									</div>
 								</div>
 							</div>
 							<div class="cell-rim-clip"><div class="cell-rim"></div></div>
@@ -1185,7 +1204,7 @@
 	   inside it moves back down, so the card is cut shorter from below while
 	   its content stays put. The rim (top and side borders) stays with the
 	   face; the foot (bottom corners) is carried by the window. */
-	.daystrip.scrub .cell-clip {
+	.daystrip.scrub .cell-window {
 		animation: strip-clip linear both;
 		animation-timeline: --daystrip-sentinel;
 		animation-range: exit 0% exit 100%;
@@ -1222,7 +1241,8 @@
 	/* The lifted card's shadow: gone early, and until then squashed to the
 	   height the card is cut to, or it would outline the part that is no
 	   longer there. */
-	.daystrip.scrub .strip-cell:is([aria-pressed='true'], :hover)::after {
+	.daystrip.scrub .strip-cell[aria-pressed='true']::after,
+	.daystrip.scrub.under-way .strip-cell:hover::after {
 		animation:
 			strip-fade-out linear both,
 			strip-stretch linear both;
@@ -1240,7 +1260,13 @@
 			exit 0% exit 100%,
 			exit 0% exit 50%;
 	}
-	.daystrip.scrub .strip-cellwrap:has(> .strip-cell:is([aria-pressed='true'], :hover)) {
+	/* The lift melts away with the collapse. Only once that is under way: at
+	   rest a card is lifted by a transition (hover, press), and an animation
+	   on the same properties, even one that changes nothing yet, takes them
+	   over and makes the lift jump or fail to show. The hover rules above and
+	   here wait for the same reason: hovering must not start an animation on
+	   a strip that is standing still. */
+	.daystrip.scrub.under-way .strip-cellwrap:has(> .strip-cell:is([aria-pressed='true'], :hover)) {
 		animation: strip-unlift linear both;
 		animation-timeline: --daystrip-sentinel;
 		animation-range: exit 0% exit 100%;
@@ -1341,10 +1367,10 @@
 	   and on the way back from an oversized radius (which the scale brings down
 	   to the real one) to the plain one. The pieces inside the window inherit
 	   its radius. */
-	.daystrip.settle-in .cell-clip {
+	.daystrip.settle-in .cell-window {
 		animation: strip-corners-in 0.2s ease-out;
 	}
-	.daystrip.scrub.settle-out .cell-clip {
+	.daystrip.scrub.settle-out .cell-window {
 		animation:
 			strip-clip linear both,
 			strip-corners-out 0.2s ease-out;
@@ -1451,6 +1477,7 @@
 	}
 	/* The pieces of a card. Border colour, style and radius are set on the box
 	   (so its hover and selected classes keep working) and handed down. */
+	.cell-window,
 	.cell-clip,
 	.cell-face,
 	.cell-rim-clip,
@@ -1460,12 +1487,26 @@
 		border-style: inherit;
 		border-color: inherit;
 	}
-	.cell-clip {
+	/* The window is what moves; the clip in it cuts the face only. The border
+	   pieces sit beside the clip: its rounded corners have the very shape of
+	   the border's, and an arc cut along its own outline is antialiased twice,
+	   which leaves the corners looking thin. */
+	.cell-window {
 		/* Where the two pieces of the border meet, measured from the bottom.
 		   Tall enough for the bottom corners at their roundest (while they
 		   settle, see strip-corners-out), short enough to leave the top corners
 		   to the rim in the lowest compact tile. */
 		--foot: 1.75rem;
+		/* How far the foot reaches up into the rim's part. Two edges cut along
+		   the same line, each antialiased on its own, leave that line of the
+		   border lighter whenever a scale puts it between two pixels: a break
+		   in the border. Half a pixel of overlap closes it, even on a 1x
+		   screen all but invisibly, without adding a visible knot of its own. */
+		--lap: 0.5px;
+		inset: 0;
+		border-radius: inherit;
+	}
+	.cell-clip {
 		inset: 0;
 		overflow: hidden;
 		border-radius: inherit;
@@ -1478,14 +1519,17 @@
 		/* size tracks the collapse exactly; only the tap highlight eases */
 		transition: background-color 0.15s;
 	}
-	/* The border comes in two pieces that never overlap (the colours are partly
-	   see-through, so an overlap would show): a window cutting the card shorter
-	   would cut a border on the face off with it. The rim is the top and the
+	/* The border comes in two pieces, since a window cutting the card shorter
+	   would cut a border on the face off with it. They overlap by no more than
+	   it takes to hide the seam (--lap): the colours are partly see-through, so
+	   where both draw, the border is darker. The rim is the top and the
 	   sides, seen through a window of its own that ends where the foot begins;
 	   the foot is the bottom with its corners, fixed to the card's window. */
 	.cell-rim-clip {
 		inset: 0 0 var(--foot);
-		overflow: hidden;
+		/* a straight cut (overflow would follow the radius it only holds to
+		   hand down to the rim, and cut the rim's corners a second time) */
+		clip-path: inset(0);
 		border-top-left-radius: inherit;
 		border-top-right-radius: inherit;
 		pointer-events: none;
@@ -1504,7 +1548,7 @@
 	.cell-foot {
 		inset: auto 0 0;
 		height: calc(var(--foot) + 2px);
-		clip-path: inset(2px 0 0);
+		clip-path: inset(calc(2px - var(--lap)) 0 0);
 		border-width: 0 1px 1px;
 		border-bottom-right-radius: inherit;
 		border-bottom-left-radius: inherit;
