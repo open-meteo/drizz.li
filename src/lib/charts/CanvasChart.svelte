@@ -303,12 +303,20 @@
 	const HOUR = 3600;
 	// Top icon rows (weather pictograms / wind arrows)
 	const ICON_ROW_H = 40; // reserved height per icon row
-	const ICON_BAND_H = 38; // visible band height
+	const ICON_ROW_GAP = 2; // clear space above the band inside its row
 	const ICON_PX = 25; // pictogram size (a touch smaller than the arrows)
 	const ARROW_PX = 36; // wind-direction arrow size
-	// edge inset used for BOTH rows so pictograms and arrows clamp to the same
-	// centre and stay aligned with each other
-	const ICON_EDGE = ARROW_PX / 2;
+	// Rasterised size of an icon in the PNG export, large enough for the arrows
+	// on a 3x display.
+	const ICON_EXPORT_PX = 120;
+	// Tick labels at the top or bottom edge of the plot are centred this far
+	// inside it, so a label on the very first or last gridline is not cut in half.
+	const AXIS_LABEL_INSET = 7;
+	// Time labels stay solid this far beyond the plot (half a day label, so the
+	// label of a tick on the plot's edge is whole) and dissolve over the next
+	// stretch.
+	const X_LABEL_REACH = 20;
+	const X_LABEL_FADE = 24;
 	// Total cloud cover: 100% reaches this far down from the top of the plot.
 	const CLOUD_BAND_MAX = 48;
 	// Layered cover (high / mid / low): each layer owns a slot of this height and
@@ -513,7 +521,12 @@
 	let iconRows = $derived(isNarrow ? ownIconRows : Math.max(ownIconRows, reserveTopRows));
 	// tighter top/bottom gutters on mobile so charts don't waste vertical space
 	const iconRowH = $derived(isNarrow ? 30 : ICON_ROW_H);
-	let padTop = $derived((title ? (subtitle ? 66 : 46) : isNarrow ? 22 : 28) + iconRows * iconRowH);
+	// The band fills its row exactly: a taller one hangs into the plot below and
+	// its icons sit off-centre above the plot.
+	const iconBandH = $derived(iconRowH - ICON_ROW_GAP);
+	// Nothing is drawn above the plot but the icon rows (the axis units sit
+	// inside it), so the top only needs a sliver of air below the panel title.
+	let padTop = $derived((title ? (subtitle ? 50 : 32) : 6) + iconRows * iconRowH);
 	let agreementStripOffset = $derived(
 		agreementStrip ? AGREEMENT_STRIP_HEIGHT + AGREEMENT_STRIP_GAP + 2 : 0
 	);
@@ -677,8 +690,15 @@
 				.then(
 					(svg) =>
 						new Promise<HTMLImageElement>((resolve, reject) => {
-							// the paths carry no fill, so a root fill tints the whole glyph
-							const colored = svg.replace(/<svg\b/, `<svg fill="${color}"`);
+							// The paths carry no fill, so a root fill tints the whole glyph.
+							// The files have a viewBox but no size, which leaves the image's
+							// intrinsic size to the browser: some fall back to the 300x150
+							// default box with the square glyph centred in it, and drawImage
+							// then squeezes that to half its width.
+							const colored = svg.replace(
+								/<svg\b/,
+								`<svg width="${ICON_EXPORT_PX}" height="${ICON_EXPORT_PX}" fill="${color}"`
+							);
 							const url = URL.createObjectURL(new Blob([colored], { type: 'image/svg+xml' }));
 							const img = new Image();
 							img.onload = () => {
@@ -778,11 +798,10 @@
 		for (const p of visiblePictograms) {
 			try {
 				const img = await loadColoredIcon(p.icon, strong);
-				const cx = Math.max(ICON_EDGE, Math.min(iconBandWidth - ICON_EDGE, p.x));
 				ctx.drawImage(
 					img,
-					iconBandLeft + cx - ICON_PX / 2,
-					titleH + pictoRowTop + (ICON_BAND_H - ICON_PX) / 2,
+					p.x - ICON_PX / 2,
+					titleH + pictoRowTop + (iconBandH - ICON_PX) / 2,
 					ICON_PX,
 					ICON_PX
 				);
@@ -795,9 +814,8 @@
 		for (const a of visibleWindArrows) {
 			try {
 				const img = await loadColoredIcon('wi-direction-down', strong);
-				const cx = Math.max(ICON_EDGE, Math.min(iconBandWidth - ICON_EDGE, a.x));
 				ctx.save();
-				ctx.translate(iconBandLeft + cx, titleH + windRowTop + ICON_BAND_H / 2);
+				ctx.translate(a.x, titleH + windRowTop + iconBandH / 2);
 				ctx.rotate((a.deg * Math.PI) / 180);
 				ctx.globalAlpha = 0.8;
 				ctx.drawImage(img, -ARROW_PX / 2, -ARROW_PX / 2, ARROW_PX, ARROW_PX);
@@ -918,12 +936,11 @@
 
 	// ─── Pictograms (DOM overlay across the top) ─────────────────────────────────
 
-	// The icon band spans exactly the plot area so the icons line up with the
-	// data (and axis) below and never overhang the plot's cut-off edge.
-	let iconBandLeft = $derived(padLeft);
-	let iconBandWidth = $derived(plotW);
-	function iconBandX(t: number): number {
-		return xPix(t) - padLeft;
+	// The icon bands span the whole chart, not just the plot: an icon scrolled
+	// past the plot's edge keeps moving over the axis gutter and only goes once
+	// it has left the chart, instead of vanishing a little inside the plot.
+	function onIconBand(x: number, size: number): boolean {
+		return x > -size / 2 && x < width + size / 2;
 	}
 
 	// Thin the icons so they never crowd: keep ≥ 40px apart within the band.
@@ -943,11 +960,8 @@
 		const out: { t: number; x: number; icon: string }[] = [];
 		const interval = pictograms.length > 1 ? pictograms[1].t - pictograms[0].t : HOUR;
 		for (const p of pictograms) {
-			if (p.t < viewStart || p.t > viewEnd) continue;
-			if (!keepsIcon(p.t, interval)) continue;
-			const x = iconBandX(p.t);
-			// keep clear of the band edges so the first/last never bunch or clip
-			if (x < ICON_EDGE || x > iconBandWidth - ICON_EDGE) continue;
+			const x = xPix(p.t);
+			if (!onIconBand(x, ICON_PX) || !keepsIcon(p.t, interval)) continue;
 			out.push({ t: p.t, x, icon: p.icon });
 		}
 		return out;
@@ -959,10 +973,8 @@
 		const out: { t: number; x: number; deg: number }[] = [];
 		const interval = windArrows.length > 1 ? windArrows[1].t - windArrows[0].t : HOUR;
 		for (const a of windArrows) {
-			if (a.t < viewStart || a.t > viewEnd) continue;
-			if (!keepsIcon(a.t, interval)) continue;
-			const x = iconBandX(a.t);
-			if (x < ICON_EDGE || x > iconBandWidth - ICON_EDGE) continue;
+			const x = xPix(a.t);
+			if (!onIconBand(x, ARROW_PX) || !keepsIcon(a.t, interval)) continue;
 			out.push({ t: a.t, x, deg: a.deg });
 		}
 		return out;
@@ -971,8 +983,8 @@
 	// Vertical offset (px from container top) of each icon row's top edge, anchored
 	// just above the plot. When both rows are present, pictograms sit above the
 	// wind arrows (which stay closest to the plot).
-	let pictoRowTop = $derived(padTop - (windArrows.length > 0 ? 2 : 1) * iconRowH + 2);
-	let windRowTop = $derived(padTop - iconRowH + 2);
+	let pictoRowTop = $derived(padTop - (windArrows.length > 0 ? 2 : 1) * iconRowH + ICON_ROW_GAP);
+	let windRowTop = $derived(padTop - iconRowH + ICON_ROW_GAP);
 
 	// ─── Local minima / maxima (for value labels) ────────────────────────────────
 
@@ -1034,9 +1046,15 @@
 		const pxPerDay = 24 * pxPerHour;
 		const dayStride = pxPerDay >= 46 ? 1 : Math.max(1, Math.ceil(46 / pxPerDay));
 		const ticks: XTick[] = [];
-		const first = Math.ceil(viewStart / HOUR) * HOUR;
+		// Ticks a little beyond the view keep their label, so it slides out
+		// through the fade at the chart's edge instead of vanishing with its
+		// tick. Never beyond the data: there is nothing to announce there.
+		const secPerPx = (viewEnd - viewStart) / plotW;
+		const from = Math.max(tMin, viewStart - (padLeft + X_LABEL_FADE) * secPerPx);
+		const to = Math.min(tMax, viewEnd + (padRight + X_LABEL_FADE) * secPerPx);
+		const first = Math.ceil(from / HOUR) * HOUR;
 		let dayCount = 0;
-		for (let t = first; t <= viewEnd; t += HOUR) {
+		for (let t = first; t <= to; t += HOUR) {
 			const date = new Date(t * 1000);
 			const hour = getZonedHour(date, timezone);
 			if (hour === 0) {
@@ -1052,6 +1070,18 @@
 			}
 		}
 		return ticks;
+	}
+
+	/**
+	 * Where the time labels fade out on one side of the chart, as distances from
+	 * its edge: gone at the first, solid from the second on.
+	 */
+	function xLabelFade(gutter: number): [number, number] {
+		const solid = gutter - X_LABEL_REACH;
+		// A gutter narrower than half a label cuts the label of a tick on the
+		// plot's edge anyway, so there the cut itself is what fades.
+		if (solid < 4) return [0, X_LABEL_FADE];
+		return [Math.max(0, solid - X_LABEL_FADE), solid];
 	}
 
 	// ─── Rendering ──────────────────────────────────────────────────────────────
@@ -1092,6 +1122,19 @@
 		const plotRight = padLeft + plotW;
 		const plotBottom = padTop + plotH;
 		const font = '11px system-ui, sans-serif';
+		// first line a label can sit on without crossing the plot's upper edge
+		// (and the icon band, which covers the gutters above it)
+		const labelTop = padTop + AXIS_LABEL_INSET;
+		// text inside the plot gets a halo in the background colour, so it stays
+		// legible over whatever data runs under it
+		const haloText = (text: string, x: number, y: number): void => {
+			ctx.lineWidth = 3;
+			ctx.lineJoin = 'round';
+			ctx.strokeStyle = bgColor;
+			ctx.strokeText(text, x, y);
+			ctx.fillStyle = textColor;
+			ctx.fillText(text, x, y);
+		};
 
 		// Daylight bands (kept subtle so they don't compete with the data)
 		ctx.fillStyle = CHART_COLORS.daylight;
@@ -1155,7 +1198,7 @@
 					? v.toFixed(tickDecimals(leftScale.step))
 					: (yTickFormat?.(v) ?? v.toFixed(tickDecimals(leftScale.step))),
 				padLeft - 8,
-				y
+				Math.max(y, labelTop)
 			);
 		}
 
@@ -1170,35 +1213,58 @@
 				v <= rightScale.max + rightScale.step / 2;
 				v += rightScale.step
 			) {
-				ctx.fillText(v.toFixed(tickDecimals(rightScale.step)), plotRight + 8, yPix(v, 'right'));
+				ctx.fillText(
+					v.toFixed(tickDecimals(rightScale.step)),
+					plotRight + 8,
+					Math.max(yPix(v, 'right'), labelTop)
+				);
 			}
 		}
 
 		// X axis ticks: midnight gridlines + time labels
 		ctx.textBaseline = 'top';
+		const xLabelTop = plotBottom + agreementStripOffset + 7;
 		for (const tick of computeXTicks()) {
 			const x = xPix(tick.t);
+			// a tick beyond the view is only its label, on the way in or out
+			const onPlot = tick.t >= viewStart && tick.t <= viewEnd;
+			ctx.strokeStyle = gridColor;
+			ctx.lineWidth = 1;
+			ctx.beginPath();
 			if (tick.isDay) {
-				ctx.strokeStyle = gridColor;
-				ctx.lineWidth = 1;
-				ctx.beginPath();
 				ctx.moveTo(x, padTop);
 				ctx.lineTo(x, plotBottom);
-				ctx.stroke();
 				ctx.font = 'bold 11px system-ui, sans-serif';
 				ctx.fillStyle = strongColor;
 			} else {
-				ctx.strokeStyle = gridColor;
-				ctx.beginPath();
 				ctx.moveTo(x, plotBottom);
 				ctx.lineTo(x, plotBottom + 4);
-				ctx.stroke();
 				ctx.font = font;
 				ctx.fillStyle = textColor;
 			}
+			if (onPlot) ctx.stroke();
 			ctx.textAlign = 'center';
-			ctx.fillText(tick.label, x, plotBottom + agreementStripOffset + 7);
+			ctx.fillText(tick.label, x, xLabelTop);
 		}
+
+		// Fade the row of time labels out towards both edges of the chart, so a
+		// label leaving (or cut by) an edge dissolves instead of being clipped.
+		// The row holds nothing else yet, so erasing it by a gradient is safe.
+		ctx.save();
+		ctx.globalCompositeOperation = 'destination-out';
+		for (const side of [
+			{ edge: 0, gutter: padLeft, dir: 1 },
+			{ edge: width, gutter: padRight, dir: -1 }
+		]) {
+			const [gone, solid] = xLabelFade(side.gutter);
+			const inner = side.edge + side.dir * solid;
+			const fade = ctx.createLinearGradient(side.edge + side.dir * gone, 0, inner, 0);
+			fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+			fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+			ctx.fillStyle = fade;
+			ctx.fillRect(Math.min(side.edge, inner), xLabelTop - 1, solid, height - xLabelTop + 1);
+		}
+		ctx.restore();
 
 		// Series (clipped to the plot area)
 		ctx.save();
@@ -1553,23 +1619,26 @@
 
 		// Mobile: right-axis labels overlaid on top of the data with a halo (no
 		// gutter is reserved on narrow screens, so the graph runs full width).
+		// They sit inside the clipped plot, hence the inset at both ends.
+		let rightUnitJoined = false;
 		if (isNarrow && hasRightAxis && unitRight !== undefined) {
 			ctx.font = font;
 			ctx.textAlign = 'right';
 			ctx.textBaseline = 'middle';
-			ctx.lineWidth = 3;
-			ctx.lineJoin = 'round';
 			for (
 				let v = firstTick(rightScale);
 				v <= rightScale.max + rightScale.step / 2;
 				v += rightScale.step
 			) {
-				const y = yPix(v, 'right');
-				const label = v.toFixed(tickDecimals(rightScale.step));
-				ctx.strokeStyle = bgColor;
-				ctx.strokeText(label, plotRight - 2, y);
-				ctx.fillStyle = textColor;
-				ctx.fillText(label, plotRight - 2, y);
+				const y = Math.min(plotBottom - AXIS_LABEL_INSET, Math.max(labelTop, yPix(v, 'right')));
+				let label = v.toFixed(tickDecimals(rightScale.step));
+				// the label on the top line shares its corner with the unit, so the
+				// two are written as one ("100 %")
+				if (unitRight && !rightUnitJoined && y - labelTop < 13) {
+					label += ` ${unitRight}`;
+					rightUnitJoined = true;
+				}
+				haloText(label, plotRight - 2, y);
 			}
 		}
 
@@ -1626,32 +1695,22 @@
 			}
 		}
 
-		// Axis unit labels
+		// Axis units: inside the plot's top corners, on the line a tick label at
+		// the upper edge sits on, so each reads on from the top of its scale and
+		// nothing has to be reserved above the plot for it.
 		ctx.font = font;
-		ctx.textBaseline = 'alphabetic';
+		ctx.textBaseline = 'middle';
 		if (unit) {
-			ctx.textAlign = 'right';
-			ctx.fillStyle = textColor;
-			ctx.fillText(unit, padLeft - 4, padTop - 8);
+			ctx.textAlign = 'left';
+			haloText(unit, padLeft + 5, labelTop);
 		}
-		if (hasRightAxis && unitRight) {
-			if (isNarrow) {
-				// overlaid inside the plot's top-right corner (no right gutter) with a halo
-				ctx.textAlign = 'right';
-				ctx.lineWidth = 3;
-				ctx.lineJoin = 'round';
-				ctx.strokeStyle = bgColor;
-				ctx.strokeText(unitRight, plotRight - 2, padTop - 8);
-				ctx.fillStyle = textColor;
-				ctx.fillText(unitRight, plotRight - 2, padTop - 8);
-			} else {
-				ctx.textAlign = 'left';
-				ctx.fillStyle = textColor;
-				ctx.fillText(unitRight, plotRight + 4, padTop - 8);
-			}
+		if (hasRightAxis && unitRight && !rightUnitJoined) {
+			ctx.textAlign = 'right';
+			haloText(unitRight, plotRight - (isNarrow ? 2 : 5), labelTop);
 		}
 
 		// Title / subtitle
+		ctx.textBaseline = 'alphabetic';
 		if (title) {
 			ctx.textAlign = 'left';
 			ctx.font = '16px system-ui, sans-serif';
@@ -1964,24 +2023,22 @@
 			></div>
 		{/if}
 
-		<!-- Weather pictograms: a bordered band across the top of the plot -->
+		<!-- Weather pictograms: a bordered band across the top of the chart. Below
+		     lg the chart runs edge to edge, so the band has no sides to round. -->
 		{#if visiblePictograms.length > 0}
 			<div
-				class="pointer-events-none absolute z-10 overflow-hidden rounded-t-lg border border-border/60 bg-muted/30"
-				style:left="{iconBandLeft}px"
+				class="pointer-events-none absolute inset-x-0 z-10 overflow-hidden border-y border-border/60 bg-muted/30 lg:rounded-t-lg lg:border-x"
 				style:top="{pictoRowTop}px"
-				style:width="{iconBandWidth}px"
-				style:height="{ICON_BAND_H}px"
+				style:height="{iconBandH}px"
 			>
 				<!-- keyed by time, not position: a pan then moves the same elements
 				     instead of rebuilding every icon on every frame -->
 				{#each visiblePictograms as p (p.t)}
-					{@const cx = Math.max(ICON_EDGE, Math.min(iconBandWidth - ICON_EDGE, p.x))}
 					<svg
 						class="absolute top-1/2 -translate-y-1/2 fill-foreground"
 						width={ICON_PX}
 						height={ICON_PX}
-						style:left="{cx - ICON_PX / 2}px"
+						style:left="{p.x - ICON_PX / 2}px"
 					>
 						<use xlink:href="/images/weather-icons/{p.icon}.svg#Layer_1"></use>
 					</svg>
@@ -1992,19 +2049,16 @@
 		<!-- Wind-direction arrows: a matching band -->
 		{#if visibleWindArrows.length > 0}
 			<div
-				class="pointer-events-none absolute z-10 overflow-hidden rounded-t-lg border border-border/60 bg-muted/30"
-				style:left="{iconBandLeft}px"
+				class="pointer-events-none absolute inset-x-0 z-10 overflow-hidden border-y border-border/60 bg-muted/30 lg:rounded-t-lg lg:border-x"
 				style:top="{windRowTop}px"
-				style:width="{iconBandWidth}px"
-				style:height="{ICON_BAND_H}px"
+				style:height="{iconBandH}px"
 			>
 				{#each visibleWindArrows as a (a.t)}
-					{@const cx = Math.max(ICON_EDGE, Math.min(iconBandWidth - ICON_EDGE, a.x))}
 					<span
 						class="absolute top-1/2 inline-flex items-center justify-center"
 						style:width="{ARROW_PX}px"
 						style:height="{ARROW_PX}px"
-						style:left="{cx - ARROW_PX / 2}px"
+						style:left="{a.x - ARROW_PX / 2}px"
 						style:transform="translateY(-50%) rotate({a.deg}deg)"
 					>
 						<svg class="fill-foreground/80" width={ARROW_PX} height={ARROW_PX}>
