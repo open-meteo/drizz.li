@@ -115,8 +115,62 @@
 		if (!state) return;
 		state.count--;
 		if (state.count <= 0) {
+			stopRangeGlide(name);
 			delete groups[name];
 		}
+	}
+
+	const RANGE_GLIDE_MS = 450;
+	// Animation frame of the glide each group is on (plain bookkeeping).
+	const rangeGlides: Record<string, number> = {};
+
+	/** Ends a group's glide where it is: whoever sets the range next owns it. */
+	function stopRangeGlide(name: string): void {
+		if (rangeGlides[name] === undefined) return;
+		cancelAnimationFrame(rangeGlides[name]);
+		delete rangeGlides[name];
+	}
+
+	/**
+	 * Pans a group's view just far enough to show `span` (epoch seconds) in
+	 * full, as a short glide. A view zoomed in tighter than the span widens to
+	 * it. Returns whether the view moves: false when the span is in view
+	 * already, which the full range always is.
+	 */
+	export function revealInGroup(name: string, span: { start: number; end: number }): boolean {
+		const state = groups[name];
+		if (!state?.range) return false;
+		const { start, end } = state.range;
+		if (span.start >= start && span.end <= end) return false;
+
+		const length = end - start;
+		const to =
+			span.end - span.start >= length
+				? { start: span.start, end: span.end }
+				: span.start < start
+					? { start: span.start, end: span.start + length }
+					: { start: span.end - length, end: span.end };
+
+		stopRangeGlide(name);
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			state.range = to;
+			return true;
+		}
+		// timed off the frame clock alone: it need not agree with performance.now()
+		let began: number | undefined;
+		const step = (now: number): void => {
+			began ??= now;
+			const t = Math.min(1, (now - began) / RANGE_GLIDE_MS);
+			const eased = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
+			state.range = {
+				start: start + (to.start - start) * eased,
+				end: end + (to.end - end) * eased
+			};
+			if (t < 1) rangeGlides[name] = requestAnimationFrame(step);
+			else delete rangeGlides[name];
+		};
+		rangeGlides[name] = requestAnimationFrame(step);
+		return true;
 	}
 
 	/** Register a non-chart surface that participates in synchronized interactions. */
@@ -143,7 +197,9 @@
 	/** Set the synchronized visible time range for a registered chart group. */
 	export function setGroupRange(name: string, range: { start: number; end: number } | null): void {
 		const state = groups[name];
-		if (state) state.range = range;
+		if (!state) return;
+		stopRangeGlide(name);
+		state.range = range;
 	}
 
 	/** Current shared zoom range of a group (null = full range), reactive. */
@@ -306,17 +362,23 @@
 	const ICON_ROW_GAP = 2; // clear space above the band inside its row
 	const ICON_PX = 25; // pictogram size (a touch smaller than the arrows)
 	const ARROW_PX = 36; // wind-direction arrow size
+	// edge inset used for BOTH rows so pictograms and arrows leave the band at
+	// the same point and stay aligned with each other
+	const ICON_EDGE = ARROW_PX / 2;
 	// Rasterised size of an icon in the PNG export, large enough for the arrows
 	// on a 3x display.
 	const ICON_EXPORT_PX = 120;
 	// Tick labels at the top or bottom edge of the plot are centred this far
 	// inside it, so a label on the very first or last gridline is not cut in half.
 	const AXIS_LABEL_INSET = 7;
-	// Time labels stay solid this far beyond the plot (half a day label, so the
-	// label of a tick on the plot's edge is whole) and dissolve over the next
-	// stretch.
-	const X_LABEL_REACH = 20;
-	const X_LABEL_FADE = 24;
+	// Icons and time labels dissolve towards an edge that has data scrolled out
+	// beyond it. The right one is the wider: it is what tells a first-time
+	// visitor that the chart goes on. The fade builds up over the first
+	// EDGE_FADE_RAMP px scrolled out, so it never switches on in one step.
+	const EDGE_FADE_LEFT = 24;
+	const EDGE_FADE_RIGHT = 48;
+	const EDGE_FADE_RAMP = 24;
+	const X_LABEL_HALF = 20; // half a day label, the widest on the time axis
 	// Total cloud cover: 100% reaches this far down from the top of the plot.
 	const CLOUD_BAND_MAX = 48;
 	// Layered cover (high / mid / low): each layer owns a slot of this height and
@@ -526,13 +588,19 @@
 	const iconBandH = $derived(iconRowH - ICON_ROW_GAP);
 	// Nothing is drawn above the plot but the icon rows (the axis units sit
 	// inside it), so the top only needs a sliver of air below the panel title.
-	let padTop = $derived((title ? (subtitle ? 50 : 32) : 6) + iconRows * iconRowH);
+	let padTop = $derived((title ? (subtitle ? 46 : 28) : 2) + iconRows * iconRowH);
 	let agreementStripOffset = $derived(
 		agreementStrip ? AGREEMENT_STRIP_HEIGHT + AGREEMENT_STRIP_GAP + 2 : 0
 	);
 	let padBottom = $derived((isNarrow ? 24 : PAD_BOTTOM) + agreementStripOffset);
 	let plotW = $derived(Math.max(1, width - padLeft - padRight));
 	let plotH = $derived(Math.max(1, height - padTop - padBottom));
+
+	// Strength (0..1) of the fade at each edge: none while the view rests on
+	// that end of the data, so the first and last labels and icons stay whole.
+	let pxPerSec = $derived(plotW / (viewEnd - viewStart));
+	let edgeFadeLeft = $derived(Math.min(1, ((viewStart - tMin) * pxPerSec) / EDGE_FADE_RAMP));
+	let edgeFadeRight = $derived(Math.min(1, ((tMax - viewEnd) * pxPerSec) / EDGE_FADE_RAMP));
 
 	interface Scale {
 		min: number;
@@ -639,8 +707,11 @@
 	// ─── Zoom / pan helpers ─────────────────────────────────────────────────────
 
 	function setViewRange(range: { start: number; end: number } | null): void {
-		if (groupState) groupState.range = range;
-		else localRange = range;
+		if (groupState) {
+			// a pan, zoom or preset takes over from a glide still under way
+			if (groupName) stopRangeGlide(groupName);
+			groupState.range = range;
+		} else localRange = range;
 	}
 
 	function setHover(time: number | null): void {
@@ -798,13 +869,15 @@
 		for (const p of visiblePictograms) {
 			try {
 				const img = await loadColoredIcon(p.icon, strong);
+				ctx.globalAlpha = iconOpacity(p.x);
 				ctx.drawImage(
 					img,
-					p.x - ICON_PX / 2,
+					padLeft + p.x - ICON_PX / 2,
 					titleH + pictoRowTop + (iconBandH - ICON_PX) / 2,
 					ICON_PX,
 					ICON_PX
 				);
+				ctx.globalAlpha = 1;
 			} catch {
 				/* skip an icon that failed to rasterize */
 			}
@@ -815,9 +888,9 @@
 			try {
 				const img = await loadColoredIcon('wi-direction-down', strong);
 				ctx.save();
-				ctx.translate(a.x, titleH + windRowTop + iconBandH / 2);
+				ctx.translate(padLeft + a.x, titleH + windRowTop + iconBandH / 2);
 				ctx.rotate((a.deg * Math.PI) / 180);
-				ctx.globalAlpha = 0.8;
+				ctx.globalAlpha = 0.8 * iconOpacity(a.x);
 				ctx.drawImage(img, -ARROW_PX / 2, -ARROW_PX / 2, ARROW_PX, ARROW_PX);
 				ctx.restore();
 			} catch {
@@ -936,11 +1009,26 @@
 
 	// ─── Pictograms (DOM overlay across the top) ─────────────────────────────────
 
-	// The icon bands span the whole chart, not just the plot: an icon scrolled
-	// past the plot's edge keeps moving over the axis gutter and only goes once
-	// it has left the chart, instead of vanishing a little inside the plot.
-	function onIconBand(x: number, size: number): boolean {
-		return x > -size / 2 && x < width + size / 2;
+	// The icon bands start at the left axis, like the data below them, and run
+	// on to the chart's right edge, past the plot. Positions are band-local.
+	let iconBandWidth = $derived(Math.max(0, width - padLeft));
+	function iconBandX(t: number): number {
+		return xPix(t) - padLeft;
+	}
+	// An icon closer to an end of the band than this would be cut by it.
+	function onIconBand(x: number): boolean {
+		return x >= ICON_EDGE && x <= iconBandWidth - ICON_EDGE;
+	}
+
+	// Opacity along the band: an icon is fully faded by the time it would be cut
+	// off at ICON_EDGE, so it dissolves on its way out instead of popping.
+	function iconOpacity(x: number): number {
+		const ramp = (distance: number, span: number, strength: number): number =>
+			1 - strength * (1 - Math.min(1, Math.max(0, (distance - ICON_EDGE) / span)));
+		return Math.min(
+			ramp(x, EDGE_FADE_LEFT, edgeFadeLeft),
+			ramp(iconBandWidth - x, EDGE_FADE_RIGHT, edgeFadeRight)
+		);
 	}
 
 	// Thin the icons so they never crowd: keep ≥ 40px apart within the band.
@@ -960,8 +1048,8 @@
 		const out: { t: number; x: number; icon: string }[] = [];
 		const interval = pictograms.length > 1 ? pictograms[1].t - pictograms[0].t : HOUR;
 		for (const p of pictograms) {
-			const x = xPix(p.t);
-			if (!onIconBand(x, ICON_PX) || !keepsIcon(p.t, interval)) continue;
+			const x = iconBandX(p.t);
+			if (!onIconBand(x) || !keepsIcon(p.t, interval)) continue;
 			out.push({ t: p.t, x, icon: p.icon });
 		}
 		return out;
@@ -973,8 +1061,8 @@
 		const out: { t: number; x: number; deg: number }[] = [];
 		const interval = windArrows.length > 1 ? windArrows[1].t - windArrows[0].t : HOUR;
 		for (const a of windArrows) {
-			const x = xPix(a.t);
-			if (!onIconBand(x, ARROW_PX) || !keepsIcon(a.t, interval)) continue;
+			const x = iconBandX(a.t);
+			if (!onIconBand(x) || !keepsIcon(a.t, interval)) continue;
 			out.push({ t: a.t, x, deg: a.deg });
 		}
 		return out;
@@ -1047,11 +1135,10 @@
 		const dayStride = pxPerDay >= 46 ? 1 : Math.max(1, Math.ceil(46 / pxPerDay));
 		const ticks: XTick[] = [];
 		// Ticks a little beyond the view keep their label, so it slides out
-		// through the fade at the chart's edge instead of vanishing with its
-		// tick. Never beyond the data: there is nothing to announce there.
-		const secPerPx = (viewEnd - viewStart) / plotW;
-		const from = Math.max(tMin, viewStart - (padLeft + X_LABEL_FADE) * secPerPx);
-		const to = Math.min(tMax, viewEnd + (padRight + X_LABEL_FADE) * secPerPx);
+		// through the fade at the edge instead of vanishing with its tick.
+		// Never beyond the data: there is nothing to announce there.
+		const from = Math.max(tMin, viewStart - (padLeft + X_LABEL_HALF) / pxPerSec);
+		const to = Math.min(tMax, viewEnd + (padRight + X_LABEL_HALF) / pxPerSec);
 		const first = Math.ceil(from / HOUR) * HOUR;
 		let dayCount = 0;
 		for (let t = first; t <= to; t += HOUR) {
@@ -1070,18 +1157,6 @@
 			}
 		}
 		return ticks;
-	}
-
-	/**
-	 * Where the time labels fade out on one side of the chart, as distances from
-	 * its edge: gone at the first, solid from the second on.
-	 */
-	function xLabelFade(gutter: number): [number, number] {
-		const solid = gutter - X_LABEL_REACH;
-		// A gutter narrower than half a label cuts the label of a tick on the
-		// plot's edge anyway, so there the cut itself is what fades.
-		if (solid < 4) return [0, X_LABEL_FADE];
-		return [Math.max(0, solid - X_LABEL_FADE), solid];
 	}
 
 	// ─── Rendering ──────────────────────────────────────────────────────────────
@@ -1123,7 +1198,7 @@
 		const plotBottom = padTop + plotH;
 		const font = '11px system-ui, sans-serif';
 		// first line a label can sit on without crossing the plot's upper edge
-		// (and the icon band, which covers the gutters above it)
+		// (and the icon band, which runs over the right gutter above it)
 		const labelTop = padTop + AXIS_LABEL_INSET;
 		// text inside the plot gets a halo in the background colour, so it stays
 		// legible over whatever data runs under it
@@ -1247,22 +1322,29 @@
 			ctx.fillText(tick.label, x, xLabelTop);
 		}
 
-		// Fade the row of time labels out towards both edges of the chart, so a
-		// label leaving (or cut by) an edge dissolves instead of being clipped.
-		// The row holds nothing else yet, so erasing it by a gradient is safe.
+		// Fade the row of time labels out towards an edge with data beyond it:
+		// from the axis outwards on the left, and into the chart's right edge
+		// where the gutter is too narrow to fade past the axis. The row holds
+		// nothing else yet, so erasing it by a gradient is safe.
+		const leftGone = Math.max(0, padLeft - EDGE_FADE_LEFT);
+		const rightGone = Math.min(width, plotRight + EDGE_FADE_RIGHT);
 		ctx.save();
 		ctx.globalCompositeOperation = 'destination-out';
 		for (const side of [
-			{ edge: 0, gutter: padLeft, dir: 1 },
-			{ edge: width, gutter: padRight, dir: -1 }
+			{ gone: leftGone, solid: leftGone + EDGE_FADE_LEFT, edge: 0, strength: edgeFadeLeft },
+			{ gone: rightGone, solid: rightGone - EDGE_FADE_RIGHT, edge: width, strength: edgeFadeRight }
 		]) {
-			const [gone, solid] = xLabelFade(side.gutter);
-			const inner = side.edge + side.dir * solid;
-			const fade = ctx.createLinearGradient(side.edge + side.dir * gone, 0, inner, 0);
-			fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+			if (side.strength <= 0) continue;
+			const fade = ctx.createLinearGradient(side.gone, 0, side.solid, 0);
+			fade.addColorStop(0, `rgba(0, 0, 0, ${side.strength})`);
 			fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
 			ctx.fillStyle = fade;
-			ctx.fillRect(Math.min(side.edge, inner), xLabelTop - 1, solid, height - xLabelTop + 1);
+			ctx.fillRect(
+				Math.min(side.edge, side.solid),
+				xLabelTop - 1,
+				Math.abs(side.edge - side.solid),
+				height - xLabelTop + 1
+			);
 		}
 		ctx.restore();
 
@@ -2023,24 +2105,29 @@
 			></div>
 		{/if}
 
-		<!-- Weather pictograms: a bordered band across the top of the chart. Below
-		     lg the chart runs edge to edge, so the band has no sides to round. -->
+		<!-- Weather pictograms: a bordered band from the left axis to the chart's
+		     right edge. Below lg that edge is the screen's, so nothing to round. -->
 		{#if visiblePictograms.length > 0}
 			<div
-				class="pointer-events-none absolute inset-x-0 z-10 overflow-hidden border-y border-border/60 bg-muted/30 lg:rounded-t-lg lg:border-x"
+				class="pointer-events-none absolute right-0 z-10 overflow-hidden rounded-tl-lg border-y border-l border-border/60 bg-muted/30 lg:rounded-tr-lg lg:border-r"
+				style:left="{padLeft}px"
 				style:top="{pictoRowTop}px"
 				style:height="{iconBandH}px"
 			>
 				<!-- keyed by time, not position: a pan then moves the same elements
-				     instead of rebuilding every icon on every frame -->
+				     instead of rebuilding every icon on every frame. Plain href for
+				     the same reason: Svelte writes an xlink:href again on every
+				     update, the browser resolves the file anew each time, and the
+				     glyph stays blank for as long as the chart keeps moving. -->
 				{#each visiblePictograms as p (p.t)}
 					<svg
 						class="absolute top-1/2 -translate-y-1/2 fill-foreground"
 						width={ICON_PX}
 						height={ICON_PX}
 						style:left="{p.x - ICON_PX / 2}px"
+						style:opacity={iconOpacity(p.x)}
 					>
-						<use xlink:href="/images/weather-icons/{p.icon}.svg#Layer_1"></use>
+						<use href="/images/weather-icons/{p.icon}.svg#Layer_1"></use>
 					</svg>
 				{/each}
 			</div>
@@ -2049,7 +2136,8 @@
 		<!-- Wind-direction arrows: a matching band -->
 		{#if visibleWindArrows.length > 0}
 			<div
-				class="pointer-events-none absolute inset-x-0 z-10 overflow-hidden border-y border-border/60 bg-muted/30 lg:rounded-t-lg lg:border-x"
+				class="pointer-events-none absolute right-0 z-10 overflow-hidden rounded-tl-lg border-y border-l border-border/60 bg-muted/30 lg:rounded-tr-lg lg:border-r"
+				style:left="{padLeft}px"
 				style:top="{windRowTop}px"
 				style:height="{iconBandH}px"
 			>
@@ -2060,9 +2148,10 @@
 						style:height="{ARROW_PX}px"
 						style:left="{a.x - ARROW_PX / 2}px"
 						style:transform="translateY(-50%) rotate({a.deg}deg)"
+						style:opacity={iconOpacity(a.x)}
 					>
 						<svg class="fill-foreground/80" width={ARROW_PX} height={ARROW_PX}>
-							<use xlink:href="/images/weather-icons/wi-direction-down.svg#Layer_1"></use>
+							<use href="/images/weather-icons/wi-direction-down.svg#Layer_1"></use>
 						</svg>
 					</span>
 				{/each}

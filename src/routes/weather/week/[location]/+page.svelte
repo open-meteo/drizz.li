@@ -16,13 +16,14 @@
 		storedVariablePrefs
 	} from '#lib/stores/settings.js';
 
-	import { formatZoned } from '#lib/utils/date.js';
+	import { formatZoned, localDaySpan } from '#lib/utils/date.js';
 	import { daySwap, runDayTransition } from '#lib/utils/day-swap.js';
 	import { buildLocationRoute } from '#lib/utils/location.js';
 	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
 	import LocationMetadata from '#lib/components/location-metadata.svelte';
 
+	import { revealInGroup } from '#lib/charts/index.js';
 	import { href } from '#lib/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import {
@@ -185,15 +186,24 @@
 		}
 	});
 
-	// Charts intentionally keep their current range: they show the full week
-	// unless the user narrows it via the range presets or Ctrl+scroll.
+	// Must match MeteogramCharts' CHART_GROUP.
+	const CHART_GROUP = 'week-meteogram';
+
+	// Charts intentionally keep their zoom: they show the full week unless the
+	// user narrows it via the range presets or Ctrl+scroll, and only pan when
+	// the day switched to is not in view.
 	// A model that answers with a broken timestamp must not be able to park an
 	// unreadable date in `selectedDay`: everything downstream formats it, and a
 	// date that cannot be formatted takes the page with it.
 	const switchDay = (date: Date) => {
 		const time = date?.getTime();
 		if (!Number.isFinite(time)) return;
-		runDayTransition(() => selectedDay.setTime(time));
+		const hourly = fetchedHourly;
+		const span = hourly && localDaySpan(hourly.hourlyDates, date, 1, hourly.timezone);
+		const scrolls =
+			span != null &&
+			revealInGroup(CHART_GROUP, { start: span.start / 1000, end: span.end / 1000 });
+		runDayTransition(() => selectedDay.setTime(time), { liveCharts: scrolls });
 	};
 
 	onMount(() => {

@@ -9,6 +9,7 @@ export {
 	default as CanvasChart,
 	setGroupHover,
 	setGroupRange,
+	revealInGroup,
 	registerGroupMember,
 	groupRange,
 	groupHover
