@@ -362,9 +362,10 @@
 	const ICON_ROW_GAP = 2; // clear space above the band inside its row
 	const ICON_PX = 25; // pictogram size (a touch smaller than the arrows)
 	const ARROW_PX = 36; // wind-direction arrow size
-	// edge inset used for BOTH rows so pictograms and arrows leave the band at
-	// the same point and stay aligned with each other
-	const ICON_EDGE = ARROW_PX / 2;
+	// How close an icon's centre comes to an end of its band: where the stroke
+	// of the widest pictogram (the glyphs fill up to 88% of their box) touches
+	// it. Shared by BOTH rows so pictograms and arrows leave at the same point.
+	const ICON_EDGE = ICON_PX * 0.44;
 	// Rasterised size of an icon in the PNG export, large enough for the arrows
 	// on a 3x display.
 	const ICON_EXPORT_PX = 120;
@@ -1015,13 +1016,13 @@
 	function iconBandX(t: number): number {
 		return xPix(t) - padLeft;
 	}
-	// An icon closer to an end of the band than this would be cut by it.
+	// An icon closer to an end of the band than this has its stroke cut by it.
 	function onIconBand(x: number): boolean {
 		return x >= ICON_EDGE && x <= iconBandWidth - ICON_EDGE;
 	}
 
-	// Opacity along the band: an icon is fully faded by the time it would be cut
-	// off at ICON_EDGE, so it dissolves on its way out instead of popping.
+	// Opacity along the band: an icon is fully faded just as its stroke reaches
+	// the band's end, so it dissolves on its way out instead of popping.
 	function iconOpacity(x: number): number {
 		const ramp = (distance: number, span: number, strength: number): number =>
 			1 - strength * (1 - Math.min(1, Math.max(0, (distance - ICON_EDGE) / span)));
