@@ -152,6 +152,9 @@ export function mergeTableRowOrder(stored: string[]): string[] {
 /** Hourly table interval: 3-hourly (default) or 1-hourly. */
 export const storedHourlyInterval = persisted<1 | 3>('hourly_interval', 3);
 
+/** Hourly table folded away, leaving only its toolbar. */
+export const storedHourlyTableCollapsed = persisted<boolean>('hourly_table_collapsed', false);
+
 /**
  * Meteogram layout: an ordered list of chart panels, each holding an ordered
  * list of variable keys (see the chart variable registry). Users drag

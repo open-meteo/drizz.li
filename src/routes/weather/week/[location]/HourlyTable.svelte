@@ -5,6 +5,7 @@
 		defaultVariablePrefs,
 		mergeTableRowOrder,
 		storedHourlyInterval,
+		storedHourlyTableCollapsed,
 		storedTableRowOrder,
 		storedVariablePrefs
 	} from '#lib/stores/settings.js';
@@ -70,6 +71,9 @@
 
 	// persisted 1h / 3h preference
 	let hourlyInterval = $derived($storedHourlyInterval);
+
+	// persisted: the table folded away, leaving only its toolbar
+	let collapsed = $derived($storedHourlyTableCollapsed);
 
 	// Row order, controlled from the Variables sidebar (stored orders are
 	// normalized so rows added in app updates still appear).
@@ -506,7 +510,9 @@
 	>
 		<!-- Card toolbar -->
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/40 px-4 py-2.5"
+			class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-2.5 {collapsed
+				? ''
+				: 'border-b border-border/70'}"
 		>
 			<h3 class="text-base font-bold">
 				{formatZoned(selectedDay, data.timezone, 'EEEE')}
@@ -518,52 +524,82 @@
 				</span>
 			</h3>
 			<div class="flex items-center gap-2">
-				{#if onCustomize}
-					<button
-						class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-						onclick={onCustomize}
-						aria-label={m.table_customize()}
-					>
-						<!-- sliders icon -->
-						<svg
-							class="h-4 w-4"
-							fill="none"
-							stroke="currentColor"
-							viewBox="0 0 24 24"
-							stroke-width="1.75"
-						>
-							<path
-								stroke-linecap="round"
-								d="M4 6h9m5 0h2M4 12h2m5 0h9M4 18h9m5 0h2M13 4.5v3M6 10.5v3M18 16.5v3"
-							/>
-						</svg>
-						<span class="hidden sm:inline">{m.hourly_variables()}</span>
-					</button>
-				{/if}
-				<div
-					class="inline-flex items-center rounded-lg bg-muted p-0.5 text-[13px] font-semibold"
-					role="group"
-					aria-label={m.table_interval_aria()}
-				>
-					{#each [3, 1] as interval (interval)}
+				<!-- the controls act on the table only, so they go with it -->
+				{#if !collapsed}
+					{#if onCustomize}
 						<button
-							class="cursor-pointer rounded-md px-3 py-1 transition-colors {hourlyInterval ===
-							interval
-								? 'bg-background text-foreground shadow-sm'
-								: 'text-muted-foreground hover:text-foreground'}"
-							aria-pressed={hourlyInterval === interval}
-							onclick={() => storedHourlyInterval.set(interval as 1 | 3)}
+							class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+							onclick={onCustomize}
+							aria-label={m.table_customize()}
 						>
-							{interval}h
+							<!-- sliders icon -->
+							<svg
+								class="h-4 w-4"
+								fill="none"
+								stroke="currentColor"
+								viewBox="0 0 24 24"
+								stroke-width="1.75"
+							>
+								<path
+									stroke-linecap="round"
+									d="M4 6h9m5 0h2M4 12h2m5 0h9M4 18h9m5 0h2M13 4.5v3M6 10.5v3M18 16.5v3"
+								/>
+							</svg>
+							<span class="hidden sm:inline">{m.hourly_variables()}</span>
 						</button>
-					{/each}
-				</div>
+					{/if}
+					<div
+						class="inline-flex items-center rounded-lg bg-muted p-0.5 text-[13px] font-semibold"
+						role="group"
+						aria-label={m.table_interval_aria()}
+					>
+						{#each [3, 1] as interval (interval)}
+							<button
+								class="cursor-pointer rounded-md px-3 py-1 transition-colors {hourlyInterval ===
+								interval
+									? 'bg-background text-foreground shadow-sm'
+									: 'text-muted-foreground hover:text-foreground'}"
+								aria-pressed={hourlyInterval === interval}
+								onclick={() => storedHourlyInterval.set(interval as 1 | 3)}
+							>
+								{interval}h
+							</button>
+						{/each}
+					</div>
+				{/if}
+				<button
+					class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+					onclick={() => storedHourlyTableCollapsed.set(!collapsed)}
+					aria-expanded={!collapsed}
+					aria-controls="hourly-table"
+					aria-label={collapsed ? m.table_expand() : m.table_collapse()}
+					title={collapsed ? m.table_expand() : m.table_collapse()}
+				>
+					<!-- chevron: down to unfold, up to fold -->
+					<svg
+						class="h-4 w-4 transition-transform {collapsed ? '' : 'rotate-180'}"
+						fill="none"
+						stroke="currentColor"
+						viewBox="0 0 24 24"
+						stroke-width="2"
+					>
+						<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+					</svg>
+				</button>
 			</div>
 		</div>
 
 		<!-- Below the min-width the table scrolls sideways instead of squeezing;
-		     1h needs far more room than 3h (24 vs 8 columns) -->
-		<div class="overflow-x-auto" bind:this={tableScrollEl} onscroll={onTableScroll}>
+		     1h needs far more room than 3h (24 vs 8 columns). Folded away it is
+		     hidden, not removed: the scroll and width bookkeeping bound to it
+		     picks up again by itself when it is shown. -->
+		<div
+			id="hourly-table"
+			class="overflow-x-auto"
+			class:hidden={collapsed}
+			bind:this={tableScrollEl}
+			onscroll={onTableScroll}
+		>
 			<div
 				class="relative {is3h
 					? 'min-w-[400px] md:min-w-[560px]'

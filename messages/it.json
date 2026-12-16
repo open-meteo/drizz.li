@@ -294,6 +294,8 @@
 	"variables_charts_hint_after": "sopra i grafici.",
 	"table_customize": "Personalizza le variabili",
 	"table_interval_aria": "Intervallo orario",
+	"table_collapse": "Comprimi la tabella oraria",
+	"table_expand": "Espandi la tabella oraria",
 	"table_now": "Ora",
 	"interval_toggle": "Alterna tra intervalli di 1 e 3 ore",
 	"page_loading": "Caricamento…",

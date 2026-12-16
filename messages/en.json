@@ -294,6 +294,8 @@
 	"variables_charts_hint_after": "button above the charts.",
 	"table_customize": "Customise variables",
 	"table_interval_aria": "Hourly interval",
+	"table_collapse": "Collapse hourly table",
+	"table_expand": "Expand hourly table",
 	"table_now": "Now",
 	"interval_toggle": "Toggle between 1-hour and 3-hour intervals",
 	"page_loading": "Loading…",
