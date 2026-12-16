@@ -256,7 +256,10 @@
 			const exited = new IntersectionObserver(
 				([entry]) => {
 					const rootTop = entry.rootBounds?.top ?? 0;
-					underWay = entry.boundingClientRect.top < rootTop - 0.5;
+					// Not a comparison of edges: this fires once as the sentinel starts
+					// to leave, a fraction of a pixel out, and not again until it is
+					// gone. The ratio says "no longer whole" from that first moment.
+					underWay = entry.intersectionRatio < 1;
 					const exitedNow = entry.boundingClientRect.bottom <= rootTop + 0.5;
 					if (exitedNow === compact) return;
 					compact = exitedNow;
@@ -1293,7 +1296,16 @@
 			opacity: 0;
 		}
 	}
+	/* Both ends are spelled out. Left to start from "whatever the card has",
+	   the animation takes that value once, when it begins, and on the way back
+	   up from the compact bar it begins while the lift is still easing in from
+	   nothing: the card then stays flat for the whole expansion and pops up
+	   at the end. */
 	@keyframes strip-unlift {
+		from {
+			translate: 0 var(--lift-y, 0px);
+			scale: calc(1 + var(--lift-s, 0));
+		}
 		to {
 			translate: 0 0;
 			scale: 1;
@@ -1404,6 +1416,12 @@
 	/* The scrub ends with the shadow faded out, and the compact layout has
 	   none: easing it there would flash it back in at full strength first. */
 	.daystrip.settle-in .strip-cell::after {
+		transition: none;
+	}
+	/* Nor does the lift ease across a switch of layout, either way: the scrub
+	   already has it where it belongs. */
+	.daystrip.settle-in .strip-cellwrap,
+	.daystrip.settle-out .strip-cellwrap {
 		transition: none;
 	}
 
@@ -1590,9 +1608,11 @@
 			scale 0.2s ease-out;
 	}
 	.strip-cellwrap:has(> .strip-cell[aria-pressed='true']) {
+		--lift-y: -4px;
+		--lift-s: 0.04;
 		z-index: 10;
-		translate: 0 calc(-4px * var(--k));
-		scale: calc(1 + 0.04 * var(--k));
+		translate: 0 calc(var(--lift-y) * var(--k));
+		scale: calc(1 + var(--lift-s) * var(--k));
 	}
 	/* A horizontal scroller cannot let its content overflow vertically: CSS
 	   computes `overflow-y: visible` to `auto` as soon as the other axis
@@ -1608,9 +1628,11 @@
 	}
 	@media (hover: hover) {
 		.strip-cellwrap:has(> .strip-cell:hover:not([aria-pressed='true'])) {
+			--lift-y: -3px;
+			--lift-s: 0.02;
 			z-index: 10;
-			translate: 0 calc(-3px * var(--k));
-			scale: calc(1 + 0.02 * var(--k));
+			translate: 0 calc(var(--lift-y) * var(--k));
+			scale: calc(1 + var(--lift-s) * var(--k));
 		}
 		.strip-cell:hover:not([aria-pressed='true'])::after {
 			box-shadow: 0 calc(3px * var(--k)) calc(8px * var(--k)) calc(-3px * var(--k))
