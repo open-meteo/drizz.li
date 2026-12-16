@@ -160,9 +160,9 @@
 		<div class="-mx-3 border-y border-border/70 bg-card shadow-sm lg:mx-0 lg:rounded-2xl lg:border">
 			{#each renderPanels as panel, i (panel.id)}
 				<div
-					class="px-0 pt-0.5 pb-0 lg:px-4 lg:pt-2 lg:pb-1 {i > 0
+					class="px-0 pt-2 pb-1.5 lg:px-4 lg:pt-3 lg:pb-2 {i > 0
 						? 'border-t border-border/50'
-						: 'lg:pt-4'} {i === renderPanels.length - 1 ? 'pb-1 lg:pb-4' : ''}"
+						: 'lg:pt-4'} {i === renderPanels.length - 1 ? 'lg:pb-4' : ''}"
 				>
 					<div class="mb-0 px-3 lg:mb-0.5 lg:px-0">
 						<ChartSeriesTitle

@@ -163,8 +163,10 @@
 	:root.day-switch .day-region-summary {
 		view-transition-name: day-summary;
 	}
+	/* runDayTransition sets the variable to `none` for a switch that scrolls the
+	   meteograms, which keeps them live so the scroll itself is what shows. */
 	:root.day-switch .day-region-charts {
-		view-transition-name: day-charts;
+		view-transition-name: var(--day-switch-charts, day-charts);
 	}
 
 	/* A snapshot is clipped to the border box of the element that was captured,
@@ -193,15 +195,23 @@
 	   (bar bottom relative to each region's top) rather than one inset on the
 	   whole overlay: the overlay's containing block can sit above the layout
 	   viewport on mobile (retractable browser UI), which shifted a
-	   viewport-anchored clip line up and let the table paint over the strip. */
+	   viewport-anchored clip line up and let the table paint over the strip.
+	   The floor is the same thing for the phone tab bar at the bottom: how far
+	   below its own top edge a region reaches the bar. */
 	:root.day-switch::view-transition-group(day-table) {
-		clip-path: inset(var(--day-switch-clip-table, 0px) 0 0 0);
+		clip-path: inset(
+			var(--day-switch-clip-table, 0px) 0 calc(100% - var(--day-switch-floor-table, 100%)) 0
+		);
 	}
 	:root.day-switch::view-transition-group(day-summary) {
-		clip-path: inset(var(--day-switch-clip-summary, 0px) 0 0 0);
+		clip-path: inset(
+			var(--day-switch-clip-summary, 0px) 0 calc(100% - var(--day-switch-floor-summary, 100%)) 0
+		);
 	}
 	:root.day-switch::view-transition-group(day-charts) {
-		clip-path: inset(var(--day-switch-clip-charts, 0px) 0 0 0);
+		clip-path: inset(
+			var(--day-switch-clip-charts, 0px) 0 calc(100% - var(--day-switch-floor-charts, 100%)) 0
+		);
 	}
 
 	/* Page swaps capture the topbar and sidebar: a region that is identical on

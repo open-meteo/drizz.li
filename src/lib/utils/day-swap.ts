@@ -21,6 +21,10 @@ import {
  * A day switch that lands while a navigation transition is still on screen just
  * applies: starting a rival transition would skip the running one and flash the
  * page (see view-transition.ts).
+ *
+ * `liveCharts` leaves the meteograms out of the cross-fade. A snapshot of them
+ * would fade over the live charts for the length of the switch, which hides
+ * any motion of their own - the glide to a day that was out of view.
  */
 /** Guards the shared cleanup below against a switch superseding a switch. */
 let dayTransitionToken = 0;
@@ -28,7 +32,10 @@ let dayTransitionToken = 0;
 /** The regions that cross-fade; layout.css clips their snapshot groups. */
 const DAY_REGIONS = ['table', 'summary', 'charts'] as const;
 
-export async function runDayTransition(update: () => void): Promise<void> {
+export async function runDayTransition(
+	update: () => void,
+	options: { liveCharts?: boolean } = {}
+): Promise<void> {
 	if (!canStartViewTransition()) {
 		update();
 		return;
@@ -36,6 +43,10 @@ export async function runDayTransition(update: () => void): Promise<void> {
 
 	const token = ++dayTransitionToken;
 	const root = document.documentElement;
+
+	// read by the `.day-region-charts` rule in routes/layout.css
+	if (options.liveCharts) root.style.setProperty('--day-switch-charts', 'none');
+	else root.style.removeProperty('--day-switch-charts');
 
 	// The region snapshots include the part of the table normally scrolled up
 	// behind the sticky strip; each snapshot group is clipped at the bar's
@@ -46,15 +57,22 @@ export async function runDayTransition(update: () => void): Promise<void> {
 	// containing block is offset from the layout viewport, which it is on
 	// mobile while the browser UI is (partially) shown - a viewport-anchored
 	// clip on the whole overlay let the table paint over the strip there.
-	const bar = document.querySelector('.daystrip .strip-row');
-	if (bar) {
-		const barBottom = bar.getBoundingClientRect().bottom;
-		for (const region of DAY_REGIONS) {
-			const el = document.querySelector(`.day-region-${region}`);
-			if (!el) continue;
-			const clip = Math.max(0, barBottom - el.getBoundingClientRect().top);
-			root.style.setProperty(`--day-switch-clip-${region}`, `${clip}px`);
-		}
+	//
+	// The phone tab bar at the bottom is live chrome in the same way: without a
+	// floor the snapshots paint over it and it blinks out for the length of the
+	// fade. The floor is measured from the region's top as well, so it holds
+	// while a region changes height between the two days.
+	const barBottom = document.querySelector('.daystrip .strip-row')?.getBoundingClientRect().bottom;
+	const nav = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+	// hidden from md up, where it measures as an empty box
+	const navTop = nav && nav.height > 0 ? nav.top : undefined;
+	for (const region of DAY_REGIONS) {
+		const top = document.querySelector(`.day-region-${region}`)?.getBoundingClientRect().top;
+		if (top === undefined) continue;
+		if (barBottom !== undefined)
+			root.style.setProperty(`--day-switch-clip-${region}`, `${Math.max(0, barBottom - top)}px`);
+		if (navTop !== undefined)
+			root.style.setProperty(`--day-switch-floor-${region}`, `${Math.max(0, navTop - top)}px`);
 	}
 
 	// The page stays scrollable during the fade, but the snapshots and the clip
@@ -79,9 +97,14 @@ export async function runDayTransition(update: () => void): Promise<void> {
 	} finally {
 		window.removeEventListener('wheel', skip);
 		window.removeEventListener('touchmove', skip);
-		// a newer switch owns the clip vars now; only the last one may clear them
-		if (token === dayTransitionToken)
-			for (const region of DAY_REGIONS) root.style.removeProperty(`--day-switch-clip-${region}`);
+		// a newer switch owns the vars now; only the last one may clear them
+		if (token === dayTransitionToken) {
+			root.style.removeProperty('--day-switch-charts');
+			for (const region of DAY_REGIONS) {
+				root.style.removeProperty(`--day-switch-clip-${region}`);
+				root.style.removeProperty(`--day-switch-floor-${region}`);
+			}
+		}
 	}
 }
 
