@@ -457,6 +457,8 @@
 	"wmo_99": "Gewitter mit starkem Hagel",
 	"summary_read_more": "Mehr anzeigen",
 	"summary_read_less": "Weniger anzeigen",
+	"summary_collapse": "Vorhersage in Worten einklappen",
+	"summary_expand": "Vorhersage in Worten ausklappen",
 	"update_title": "Drizzli wurde aktualisiert",
 	"update_message": "Eine neuere Version ist verfügbar.",
 	"update_reload": "Seite neu laden",

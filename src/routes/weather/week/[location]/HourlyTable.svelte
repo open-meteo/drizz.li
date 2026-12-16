@@ -508,13 +508,17 @@
 		transition:fade={{ duration: 200 }}
 		class="-mx-3 overflow-hidden border-y border-border/70 bg-card shadow-sm md:mx-0 md:rounded-2xl md:border"
 	>
-		<!-- Card toolbar -->
+		<!-- Card toolbar. From sm up one row: heading, controls, fold button.
+		     Below that the heading and the controls together are a few pixels
+		     short of a phone's width with a long weekday, so whether they
+		     wrapped would change from day to day; there the controls always take
+		     a row of their own and the fold button stays up with the heading. -->
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-2.5 {collapsed
+			class="flex flex-wrap items-center gap-2 bg-muted/40 px-4 py-2.5 {collapsed
 				? ''
 				: 'border-b border-border/70'}"
 		>
-			<h3 class="text-base font-bold">
+			<h3 class="mr-auto text-base font-bold">
 				{formatZoned(selectedDay, data.timezone, 'EEEE')}
 				<span class="font-semibold text-muted-foreground">– {m.hourly_heading()}</span>
 				<span
@@ -523,9 +527,9 @@
 					{timezoneLabel}
 				</span>
 			</h3>
-			<div class="flex items-center gap-2">
-				<!-- the controls act on the table only, so they go with it -->
-				{#if !collapsed}
+			<!-- the controls act on the table only, so they go with it -->
+			{#if !collapsed}
+				<div class="flex items-center gap-2 max-sm:order-last max-sm:basis-full">
 					{#if onCustomize}
 						<button
 							class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
@@ -566,27 +570,27 @@
 							</button>
 						{/each}
 					</div>
-				{/if}
-				<button
-					class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-					onclick={() => storedHourlyTableCollapsed.set(!collapsed)}
-					aria-expanded={!collapsed}
-					aria-controls="hourly-table"
-					aria-label={collapsed ? m.table_expand() : m.table_collapse()}
-					title={collapsed ? m.table_expand() : m.table_collapse()}
+				</div>
+			{/if}
+			<button
+				class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+				onclick={() => storedHourlyTableCollapsed.set(!collapsed)}
+				aria-expanded={!collapsed}
+				aria-controls="hourly-table"
+				aria-label={collapsed ? m.table_expand() : m.table_collapse()}
+				title={collapsed ? m.table_expand() : m.table_collapse()}
+			>
+				<!-- chevron: down to unfold, up to fold -->
+				<svg
+					class="h-4 w-4 transition-transform {collapsed ? '' : 'rotate-180'}"
+					fill="none"
+					stroke="currentColor"
+					viewBox="0 0 24 24"
+					stroke-width="2"
 				>
-					<!-- chevron: down to unfold, up to fold -->
-					<svg
-						class="h-4 w-4 transition-transform {collapsed ? '' : 'rotate-180'}"
-						fill="none"
-						stroke="currentColor"
-						viewBox="0 0 24 24"
-						stroke-width="2"
-					>
-						<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
-					</svg>
-				</button>
-			</div>
+					<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+				</svg>
+			</button>
 		</div>
 
 		<!-- Below the min-width the table scrolls sideways instead of squeezing;

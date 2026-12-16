@@ -155,6 +155,9 @@ export const storedHourlyInterval = persisted<1 | 3>('hourly_interval', 3);
 /** Hourly table folded away, leaving only its toolbar. */
 export const storedHourlyTableCollapsed = persisted<boolean>('hourly_table_collapsed', false);
 
+/** Written forecast ("in words") folded away, leaving only its heading. */
+export const storedDaySummaryCollapsed = persisted<boolean>('day_summary_collapsed', false);
+
 /**
  * Meteogram layout: an ordered list of chart panels, each holding an ordered
  * list of variable keys (see the chart variable registry). Users drag

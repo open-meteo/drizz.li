@@ -457,6 +457,8 @@
 	"wmo_99": "Thunderstorm with heavy hail",
 	"summary_read_more": "Read more",
 	"summary_read_less": "Show less",
+	"summary_collapse": "Collapse forecast in words",
+	"summary_expand": "Expand forecast in words",
 	"update_title": "Drizzli has been updated",
 	"update_message": "A newer version is available.",
 	"update_reload": "Reload page",

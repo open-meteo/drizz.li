@@ -457,6 +457,8 @@
 	"wmo_99": "Tormenta con granizo fuerte",
 	"summary_read_more": "Leer más",
 	"summary_read_less": "Mostrar menos",
+	"summary_collapse": "Contraer el pronóstico en palabras",
+	"summary_expand": "Expandir el pronóstico en palabras",
 	"update_title": "Drizzli se ha actualizado",
 	"update_message": "Hay una versión más reciente disponible.",
 	"update_reload": "Recargar página",

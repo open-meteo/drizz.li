@@ -457,6 +457,8 @@
 	"wmo_99": "Temporale con grandine forte",
 	"summary_read_more": "Leggi tutto",
 	"summary_read_less": "Mostra meno",
+	"summary_collapse": "Comprimi la previsione in parole",
+	"summary_expand": "Espandi la previsione in parole",
 	"update_title": "Drizzli è stato aggiornato",
 	"update_message": "È disponibile una versione più recente.",
 	"update_reload": "Ricarica la pagina",
