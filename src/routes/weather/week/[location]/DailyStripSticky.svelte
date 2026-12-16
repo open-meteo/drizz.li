@@ -391,9 +391,12 @@
 		// sliver of the past button can stay visible on first paint
 		const apply = () => {
 			const padLeft = parseFloat(getComputedStyle(scroll).paddingLeft) || 0;
-			const firstCell = wrap.querySelector('.strip-cell') ?? wrap;
-			scroll.scrollLeft +=
-				firstCell.getBoundingClientRect().left - scroll.getBoundingClientRect().left - padLeft;
+			// the days group's content edge is where the first day is laid out;
+			// the card's own box is no measure of it, since a transform can move
+			// it (the selected day is lifted and scaled)
+			const firstLeft =
+				wrap.getBoundingClientRect().left + (parseFloat(getComputedStyle(wrap).paddingLeft) || 0);
+			scroll.scrollLeft += firstLeft - scroll.getBoundingClientRect().left - padLeft;
 			restLeft = scroll.scrollLeft;
 			// nothing parked to the left → nothing to hint at
 			if (restLeft <= 0) hintDismissed = true;
@@ -1402,15 +1405,17 @@
 	/* Scroll containers clip at the PADDING edge, so a parked past button would
 	   always leak a sliver across the row's left padding. Extending the days
 	   group's left edge (only while the parked past button exists) moves
-	   max-scroll so the button parks fully beyond the clip edge. The history
-	   link that replaces it is never parked, so it keeps the normal gap. */
+	   max-scroll so the button parks fully beyond the clip edge: the row's
+	   padding less the gap, plus 6px to spare, since the strip can be parked
+	   while compact (tighter gaps) and offsets get rounded. The history link
+	   that replaces it is never parked, so it keeps the normal gap. */
 	.strip-park + .strip-days {
-		--park-pad: calc(12px - var(--gap-min));
+		--park-pad: calc(18px - var(--gap-min));
 		padding-left: var(--park-pad);
 	}
 	@media (min-width: 1024px) {
 		.strip-park + .strip-days {
-			--park-pad: calc(32px - var(--gap-min));
+			--park-pad: calc(38px - var(--gap-min));
 		}
 	}
 	.strip-cell,
