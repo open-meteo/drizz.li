@@ -416,6 +416,11 @@
      measurement. -->
 <div bind:this={sentinelEl} class="sentinel" aria-hidden="true"></div>
 
+<!-- the pointer handlers only add mouse drag-panning; the cells inside are
+     the interactive elements, so the strip itself needs no role. They sit on
+     the strip, not the row, because the bar behind the cards is a sibling of
+     the row and stands in for it while the collapse is scrubbed. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={stripEl}
 	class="daystrip sticky -top-3 z-30 -mx-3 lg:-top-6 lg:-mx-8 mt-0.5"
@@ -426,23 +431,20 @@
 	class:scrub
 	class:settle-in={settle === 'in'}
 	class:settle-out={settle === 'out'}
+	class:dragging
+	onpointerdown={onPointerDown}
+	onpointermove={onPointerMove}
+	onpointerup={onPointerUp}
+	onpointercancel={onPointerUp}
+	onclickcapture={onClickCapture}
 >
 	<!-- the bar's background and bottom edge while the collapse is scrubbed -->
 	<div class="bar-bg"></div>
 	<div class="bar-edge"></div>
-	<!-- the pointer handlers only add mouse drag-panning; the cells inside are
-	     the interactive elements, so the row itself needs no role -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="strip-row flex cursor-grab overflow-x-auto px-3 lg:px-8"
-		class:dragging
 		bind:this={stripScrollEl}
 		onscroll={onRowScroll}
-		onpointerdown={onPointerDown}
-		onpointermove={onPointerMove}
-		onpointerup={onPointerUp}
-		onpointercancel={onPointerUp}
-		onclickcapture={onClickCapture}
 	>
 		{#if daily}
 			{#if canExtendPast && onExtendPast}
@@ -475,6 +477,7 @@
 								<span class="text-[9px] leading-tight font-semibold">{m.strip_past_label()}</span>
 							</div>
 						</div>
+						<div class="cell-rim-clip"><div class="cell-rim"></div></div>
 						<div class="cell-foot"></div>
 					</div>
 				</button>
@@ -522,6 +525,7 @@
 								</span>
 							</div>
 						</div>
+						<div class="cell-rim-clip"><div class="cell-rim"></div></div>
 						<div class="cell-foot"></div>
 					</div>
 				</a>
@@ -593,10 +597,12 @@
 						     badge — a sibling, since a popover trigger can't nest inside a
 						     button — rides along with the card -->
 						<div class="strip-cellwrap">
-							<!-- The button is only the hit target and the box that moves. The
-							     card itself is the face; the clip around it is a window that
-							     slides up while the face slides back down by as much, which
-							     shortens the card with its corners intact (see the scrub CSS). -->
+							<!-- The button is only the box that moves. The card itself is the
+							     face; the clip around it is a window that slides up while the
+							     face slides back down by as much, which shortens the card. Its
+							     border is in two pieces for that: the rim stays with the face,
+							     the foot (the bottom corners) with the window (see the scrub
+							     CSS). -->
 							<button
 								type="button"
 								class="strip-cell flip relative block shrink-0 cursor-pointer rounded-xl {selected
@@ -757,6 +763,7 @@
 											</div>
 										</div>
 									</div>
+									<div class="cell-rim-clip"><div class="cell-rim"></div></div>
 									<div class="cell-foot"></div>
 								</div>
 							</button>
@@ -859,6 +866,7 @@
 									<span class="text-[9px] leading-tight font-semibold">{m.strip_days_label()}</span>
 								</div>
 							</div>
+							<div class="cell-rim-clip"><div class="cell-rim"></div></div>
 							<div class="cell-foot"></div>
 						</div>
 					</button>
@@ -902,6 +910,7 @@
 									</span>
 								</div>
 							</div>
+							<div class="cell-rim-clip"><div class="cell-rim"></div></div>
 							<div class="cell-foot"></div>
 						</div>
 					</a>
@@ -1174,13 +1183,15 @@
 
 	/* The card's window moves up by what the card loses in height and the face
 	   inside it moves back down, so the card is cut shorter from below while
-	   its content stays put. */
+	   its content stays put. The rim (top and side borders) stays with the
+	   face; the foot (bottom corners) is carried by the window. */
 	.daystrip.scrub .cell-clip {
 		animation: strip-clip linear both;
 		animation-timeline: --daystrip-sentinel;
 		animation-range: exit 0% exit 100%;
 	}
-	.daystrip.scrub .cell-face {
+	.daystrip.scrub .cell-face,
+	.daystrip.scrub .cell-rim {
 		animation: strip-unclip linear both;
 		animation-timeline: --daystrip-sentinel;
 		animation-range: exit 0% exit 100%;
@@ -1195,13 +1206,6 @@
 			transform: translateY(var(--fd));
 		}
 	}
-	/* the window cuts the face's own bottom border off as soon as it moves */
-	.daystrip.scrub .cell-foot {
-		animation: strip-fade-in linear both;
-		animation-timeline: --daystrip-sentinel;
-		animation-range: exit 0% exit 6%;
-	}
-
 	/* what the compact tile does not show goes early, as it did when these
 	   followed --rel and --detail */
 	.daystrip.scrub .rel-label,
@@ -1215,10 +1219,17 @@
 		animation-timeline: --daystrip-sentinel;
 		animation-range: exit 0% exit 62%;
 	}
-	.daystrip.scrub .strip-cell[aria-pressed='true']::after {
-		animation: strip-fade-out linear both;
-		animation-timeline: --daystrip-sentinel;
-		animation-range: exit 0% exit 30%;
+	/* The lifted card's shadow: gone early, and until then squashed to the
+	   height the card is cut to, or it would outline the part that is no
+	   longer there. */
+	.daystrip.scrub .strip-cell:is([aria-pressed='true'], :hover)::after {
+		animation:
+			strip-fade-out linear both,
+			strip-stretch linear both;
+		animation-timeline: --daystrip-sentinel, --daystrip-sentinel;
+		animation-range:
+			exit 0% exit 30%,
+			exit 0% exit 100%;
 	}
 	.daystrip.scrub .date-inline {
 		animation:
@@ -1229,7 +1240,7 @@
 			exit 0% exit 100%,
 			exit 0% exit 50%;
 	}
-	.daystrip.scrub .strip-cellwrap:has(> .strip-cell[aria-pressed='true']) {
+	.daystrip.scrub .strip-cellwrap:has(> .strip-cell:is([aria-pressed='true'], :hover)) {
 		animation: strip-unlift linear both;
 		animation-timeline: --daystrip-sentinel;
 		animation-range: exit 0% exit 100%;
@@ -1304,29 +1315,38 @@
 		}
 	}
 
+	/* The row is laid out at its full height for the whole scrub, so as the bar
+	   shortens it would lie, unseen, over whatever scrolls up to the bar and
+	   take its taps. It hands the pointer to what is actually visible: the
+	   cards' faces (cut off by their windows) and the bar's stand-in behind
+	   them, which shrinks with the bar. */
+	.daystrip.scrub .strip-row {
+		pointer-events: none;
+	}
+	.daystrip.scrub .cell-face,
+	.daystrip.scrub .pan-hint,
+	.daystrip.scrub :global(.warn-badge) {
+		pointer-events: auto;
+	}
+	.daystrip.scrub .bar-bg {
+		pointer-events: auto;
+		cursor: grab;
+	}
+
 	/* A scaled card has scaled corners: on the last frame of the scrub its radius
 	   is short by the card's scale (--ft), which is a visible step on a tablet,
 	   where the tiles end up under half size. The radius cannot be scrubbed
 	   without repainting, so it is eased instead, for a moment after the layout
 	   switches: in the compact layout from the scaled radius up to the real one,
 	   and on the way back from an oversized radius (which the scale brings down
-	   to the real one) to the plain one. */
-	.daystrip.settle-in .cell-clip,
-	.daystrip.settle-in .cell-face {
+	   to the real one) to the plain one. The pieces inside the window inherit
+	   its radius. */
+	.daystrip.settle-in .cell-clip {
 		animation: strip-corners-in 0.2s ease-out;
 	}
 	.daystrip.scrub.settle-out .cell-clip {
 		animation:
 			strip-clip linear both,
-			strip-corners-out 0.2s ease-out;
-		animation-timeline: --daystrip-sentinel, auto;
-		animation-range:
-			exit 0% exit 100%,
-			normal;
-	}
-	.daystrip.scrub.settle-out .cell-face {
-		animation:
-			strip-unclip linear both,
 			strip-corners-out 0.2s ease-out;
 		animation-timeline: --daystrip-sentinel, auto;
 		animation-range:
@@ -1342,6 +1362,11 @@
 		from {
 			border-radius: calc(var(--radius-xl) / var(--ft, 1));
 		}
+	}
+	/* The scrub ends with the shadow faded out, and the compact layout has
+	   none: easing it there would flash it back in at full strength first. */
+	.daystrip.settle-in .strip-cell::after {
+		transition: none;
 	}
 
 	/* measureFlip reads both layouts as they are laid out, without anything
@@ -1428,35 +1453,63 @@
 	   (so its hover and selected classes keep working) and handed down. */
 	.cell-clip,
 	.cell-face,
+	.cell-rim-clip,
+	.cell-rim,
 	.cell-foot {
 		position: absolute;
 		border-style: inherit;
 		border-color: inherit;
 	}
 	.cell-clip {
+		/* Where the two pieces of the border meet, measured from the bottom.
+		   Tall enough for the bottom corners at their roundest (while they
+		   settle, see strip-corners-out), short enough to leave the top corners
+		   to the rim in the lowest compact tile. */
+		--foot: 1.75rem;
 		inset: 0;
 		overflow: hidden;
 		border-radius: inherit;
 	}
 	.cell-face {
 		inset: 0;
-		border-width: 1px;
+		/* the border itself is drawn by the rim and the foot, over the face */
+		border: 1px solid transparent;
 		border-radius: inherit;
 		/* size tracks the collapse exactly; only the tap highlight eases */
-		transition:
-			border-color 0.15s,
-			background-color 0.15s;
+		transition: background-color 0.15s;
 	}
-	/* The card's bottom edge while its window is cutting it shorter: a border
-	   along the window's bottom that tapers out in the corners. */
+	/* The border comes in two pieces that never overlap (the colours are partly
+	   see-through, so an overlap would show): a window cutting the card shorter
+	   would cut a border on the face off with it. The rim is the top and the
+	   sides, seen through a window of its own that ends where the foot begins;
+	   the foot is the bottom with its corners, fixed to the card's window. */
+	.cell-rim-clip {
+		inset: 0 0 var(--foot);
+		overflow: hidden;
+		border-top-left-radius: inherit;
+		border-top-right-radius: inherit;
+		pointer-events: none;
+	}
+	/* Each piece is a border with one side left open, which the browser draws
+	   as a hairline whenever a scale puts that edge between two pixels. Both
+	   open edges therefore lie outside of what is shown: the rim's below its
+	   window, the foot's in a strip that is clipped off. */
+	.cell-rim {
+		inset: 0 0 -2px;
+		border-width: 1px 1px 0;
+		border-top-left-radius: inherit;
+		border-top-right-radius: inherit;
+		transition: border-color 0.15s;
+	}
 	.cell-foot {
 		inset: auto 0 0;
-		height: 1.25rem;
-		border-bottom-width: 1px;
+		height: calc(var(--foot) + 2px);
+		clip-path: inset(2px 0 0);
+		border-width: 0 1px 1px;
 		border-bottom-right-radius: inherit;
 		border-bottom-left-radius: inherit;
-		opacity: 0;
 		pointer-events: none;
+		transition: border-color 0.15s;
 	}
 	.strip-cell::after {
 		content: '';
@@ -1465,6 +1518,7 @@
 		z-index: -1;
 		border-radius: inherit;
 		pointer-events: none;
+		transform-origin: 0 0;
 		transition: box-shadow 0.2s ease-out;
 	}
 	/* The old day-card lift: hover raises the card slightly, the selected day a
@@ -1659,10 +1713,10 @@
 		scrollbar-width: none;
 	}
 
-	/* While a mouse drag pans the row, the whole row (cells included, which
+	/* While a mouse drag pans the row, the whole strip (cells included, which
 	   otherwise show a pointer) reads as grabbed. */
-	.strip-row.dragging,
-	.strip-row.dragging :global(*) {
+	.daystrip.dragging,
+	.daystrip.dragging :global(*) {
 		cursor: grabbing;
 	}
 
