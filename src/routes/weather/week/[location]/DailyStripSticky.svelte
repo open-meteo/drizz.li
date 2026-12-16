@@ -702,15 +702,23 @@
 											</div>
 
 											<div
-												class="detail-row flex w-full flex-col items-center gap-0.5 overflow-hidden text-[10px] tabular-nums text-muted-foreground md:text-[11px]"
+												class="detail-row flex w-full flex-col items-center gap-px overflow-hidden text-[10px] tabular-nums text-muted-foreground md:gap-0.5 md:text-[11px]"
 											>
-												<!-- sunshine bar (desktop full cards only, like the old day cards) -->
+												<!-- Sunshine bar. Below md the card has no height to spare for a
+											     third line, so the three detail lines are held to 12px each
+											     (max-md:h-3); their icons and line boxes are taller and simply
+											     overlap, the glyphs in them are not. -->
 												<div
-													class="hidden w-full items-center gap-1 px-0.5 md:my-0.5 md:flex {lowSun
+													class="flex w-full items-center gap-1 px-0.5 max-md:h-3 md:my-0.5 {lowSun
 														? 'opacity-45'
 														: ''}"
 												>
-													<svg class="shrink-0" width="14" height="14" style="fill:{sunColor}">
+													<svg
+														class="shrink-0 max-md:h-3 max-md:w-3"
+														width="14"
+														height="14"
+														style="fill:{sunColor}"
+													>
 														<use xlink:href="/images/weather-icons/wi-day-sunny.svg#Layer_1"></use>
 													</svg>
 													<div class="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
@@ -727,7 +735,9 @@
 												<!-- precip + wind: stacked on mobile, one row on md+ (old card style) -->
 												<div class="flex w-full flex-col items-center gap-px md:gap-0.5">
 													<span
-														class="inline-flex items-center gap-1 {lowPrecip ? 'opacity-40' : ''}"
+														class="inline-flex items-center gap-1 max-md:h-3 {lowPrecip
+															? 'opacity-40'
+															: ''}"
 													>
 														<svg class="fill-sky-500" width="16" height="16">
 															<use xlink:href="/images/weather-icons/wi-raindrop.svg#Layer_1"></use>
@@ -741,7 +751,9 @@
 														</span>
 													</span>
 													<span
-														class="inline-flex items-center gap-1 {lowWind ? 'opacity-40' : ''}"
+														class="inline-flex items-center gap-1 max-md:h-3 {lowWind
+															? 'opacity-40'
+															: ''}"
 													>
 														{#if windDir != null && !isNaN(windDir)}
 															<span
@@ -1690,9 +1702,9 @@
 	.detail-row {
 		opacity: var(--detail);
 		max-height: calc(76px * var(--detail));
-		/* mobile: air between the temps and the rain / wind rows; scaled by
+		/* mobile: air between the temps and the detail lines; scaled by
 		   --detail so it melts away with the rows during the collapse */
-		margin-top: calc(4px * var(--detail));
+		margin-top: calc(1px * var(--detail));
 	}
 	@media (min-width: 768px) {
 		.detail-row {
