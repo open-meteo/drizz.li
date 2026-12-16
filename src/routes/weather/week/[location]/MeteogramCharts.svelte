@@ -32,6 +32,11 @@
 
 	let customizerOpen = $state(false);
 
+	// The selected day as the heading names it: the weekday, plus its relative
+	// label ("Today", "Sat 19 Dec") when that says something more.
+	let dayName = $derived(formatZoned(selectedDay, data.timezone, 'EEEE'));
+	let dayLabel = $derived(getRelativeDayLabel(selectedDay, data.timezone));
+
 	// Charts persist across data refetches; entries are null while unmounted.
 	let chartComponents: (CanvasChart | null)[] = $state([]);
 
@@ -133,16 +138,19 @@
 
 <section class="mt-8" transition:fade={{ duration: 200 }}>
 	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-		<h3 class="text-lg font-bold">
-			{m.meteograms_heading()}
-			<span class="font-semibold text-muted-foreground">
-				– {formatZoned(selectedDay, data.timezone, 'EEEE')}{getRelativeDayLabel(
-					selectedDay,
-					data.timezone
-				) !== formatZoned(selectedDay, data.timezone, 'EEEE')
-					? ` (${getRelativeDayLabel(selectedDay, data.timezone)})`
-					: ''}
-			</span>
+		<!-- Always one line: the heading's length follows the weekday and its
+		     label, and a second line on some days would move everything below
+		     it. A part that does not fit wraps onto a row that is clipped away,
+		     so the label goes first and goes whole instead of being cut off
+		     mid-word; the day strip names the day either way. -->
+		<h3
+			class="flex h-7 min-w-0 flex-wrap gap-x-1 overflow-hidden text-lg font-bold whitespace-nowrap"
+		>
+			<span>{m.meteograms_heading()}</span>
+			<span class="font-semibold text-muted-foreground">– {dayName}</span>
+			{#if dayLabel !== dayName}
+				<span class="font-semibold text-muted-foreground">({dayLabel})</span>
+			{/if}
 		</h3>
 		<MeteogramControls
 			charts={liveCharts}
