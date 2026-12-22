@@ -16,15 +16,16 @@ derived from the request, so a first visit opens on the right city.
 
 ## Pages
 
-| Route                            | What it shows                                                             |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| `/weather/week/[location]`       | 7-day forecast: daily cards, hourly table, meteograms                     |
-| `/weather/soundings/[location]`  | Interactive forecast skew-T soundings, fetched one selected day at a time |
-| `/weather/compare/[location]`    | The same forecast across models, side by side                             |
-| `/weather/14-day/[location]`     | 14-day ensemble outlook                                                   |
-| `/weather/seasonal/[location]`   | Monthly outlook for the months ahead, against the climate normal          |
-| `/weather/historical/[location]` | Reanalysis archive back to 1940, with climate-normal comparison           |
-| `/weather/maps/`                 | The Open-Meteo map viewer (`maps.open-meteo.com`) in an iframe            |
+| Route                               | What it shows                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| `/weather/week/[location]`          | 7-day forecast: daily cards, hourly table, meteograms                     |
+| `/weather/soundings/[location]`     | Interactive forecast skew-T soundings, fetched one selected day at a time |
+| `/weather/compare/[location]`       | The same forecast across models, side by side                             |
+| `/weather/previous-runs/[location]` | The current forecast next to what earlier model runs said                 |
+| `/weather/14-day/[location]`        | 14-day ensemble outlook                                                   |
+| `/weather/seasonal/[location]`      | Monthly outlook for the months ahead, against the climate normal          |
+| `/weather/historical/[location]`    | Reanalysis archive back to 1940, with climate-normal comparison           |
+| `/weather/maps/`                    | The Open-Meteo map viewer (`maps.open-meteo.com`) in an iframe            |
 
 Locations come from Open-Meteo's geocoding API. A location is encoded in the
 path either as a city slug or as a coordinate pair (`52.09N5.12E`).
