@@ -15,7 +15,7 @@
 	} from '#lib/stores/settings.js';
 
 	import { skeletonOut } from '#lib/utils/skeleton-fade.js';
-	import { syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
+	import { listUnlessDefault, syncSearchParams, unlessDefault } from '#lib/utils/url-state.js';
 
 	import { ChartContainer, ChartToolbar } from '#lib/components/charts/index.js';
 	import LocationMetadata from '#lib/components/location-metadata.svelte';
@@ -31,24 +31,55 @@
 
 	import { useHeroActions } from '../../hero.svelte';
 	import ModelSelector from '../../week/[location]/ModelSelector.svelte';
-	import { PREVIOUS_DAYS, leadValues } from './previous-runs';
+	import DailyLeadGrid from './DailyLeadGrid.svelte';
+	import LeadDifferences from './LeadDifferences.svelte';
+	import {
+		DEFAULT_LEAD_DAYS,
+		LEAD_COLORS,
+		LEAD_DAYS,
+		leadValues,
+		meanPastDifference,
+		parseLeadDays
+	} from './previous-runs';
 
 	import type { PageData } from './$types';
 
 	const CHART_GROUP = 'previous-runs';
 
-	// One chart per variable; temperatures scale from the data instead of from zero.
-	const VARIABLES = [
-		{ key: 'temperature_2m', label: m.var_temperature, zeroBase: false },
-		{ key: 'precipitation', label: m.var_precipitation, zeroBase: true },
-		{ key: 'wind_speed_10m', label: m.var_wind, zeroBase: true }
-	];
+	// The two ends of the day grid's tint: a figure above the current forecast
+	// and one below it. Precipitation swaps them so more rain is the cool end.
+	const WARM = '#eb6263';
+	const COOL = '#338ced';
+	const DRY = '#d28e05';
 
-	// One blue that fades with the age of the forecast, so the order reads off
-	// the colour. Three steps are as many as stay apart from each other and from
-	// the card on both themes; the same goes for the faintest one.
-	const LEAD_OPACITY = [1, 0.78, 0.6];
-	const leadColor = (i: number) => `rgba(37, 125, 224, ${LEAD_OPACITY[i] ?? 0.6})`;
+	// One chart per variable; temperatures scale from the data instead of from
+	// zero. `aggregate` is how the day grid sums up a day.
+	const VARIABLES = [
+		{
+			key: 'temperature_2m',
+			label: m.var_temperature,
+			zeroBase: false,
+			aggregate: 'max',
+			higherColor: WARM,
+			lowerColor: COOL
+		},
+		{
+			key: 'precipitation',
+			label: m.var_precipitation,
+			zeroBase: true,
+			aggregate: 'sum',
+			higherColor: COOL,
+			lowerColor: DRY
+		},
+		{
+			key: 'wind_speed_10m',
+			label: m.var_wind,
+			zeroBase: true,
+			aggregate: 'max',
+			higherColor: WARM,
+			lowerColor: COOL
+		}
+	] as const;
 
 	// ─── Data Fetch State ───────────────────────────────────────────────────────
 
@@ -80,6 +111,18 @@
 
 	let model = $state(DEFAULT_MODEL);
 
+	// Lead times on the charts and in the day grids. Every lead time is fetched
+	// regardless, so picking another one needs no request.
+	let selectedDays = $state(DEFAULT_LEAD_DAYS);
+
+	function toggleDay(day: number): void {
+		const next = selectedDays.includes(day)
+			? selectedDays.filter((selected) => selected !== day)
+			: LEAD_DAYS.filter((lead) => lead === day || selectedDays.includes(lead));
+		// without a single earlier forecast the page has nothing left to compare
+		if (next.length > 0) selectedDays = next;
+	}
+
 	let fetchedData: PreviousRunsResult | null = $state(null);
 
 	// ─── Lifecycle ──────────────────────────────────────────────────────────────
@@ -87,13 +130,17 @@
 	onMount(() => {
 		// a shared link carries its model; otherwise fall back to the stored choice
 		model = page.url.searchParams.get('model') || get(storedModel);
+		selectedDays = parseLeadDays(page.url.searchParams.get('days'));
 		mounted = true;
 	});
 
-	// keep the plotted model in the URL
+	// keep the plotted model and lead times in the URL
 	$effect(() => {
 		if (!mounted) return;
-		syncSearchParams({ model: unlessDefault(model, DEFAULT_MODEL) });
+		syncSearchParams({
+			model: unlessDefault(model, DEFAULT_MODEL),
+			days: listUnlessDefault(selectedDays.map(String), DEFAULT_LEAD_DAYS.map(String))
+		});
 	});
 
 	// ─── Data Fetching (only when the model or the units change) ────────────────
@@ -112,7 +159,7 @@
 			latitude: loc.latitude!,
 			longitude: loc.longitude!,
 			hourlyVariables: VARIABLES.map((variable) => variable.key),
-			previousDays: PREVIOUS_DAYS,
+			previousDays: LEAD_DAYS,
 			model,
 			...$storedUnits,
 			timezone: requestTimezone(loc, $storedTimezone)
@@ -139,42 +186,73 @@
 	const leadName = (day: number) =>
 		day === 1 ? m.previous_runs_day_before() : m.previous_runs_days_before({ days: day });
 
-	let charts = $derived.by(() => {
+	// Every variable the model has here, with all its lead times ready to plot.
+	let forecasts = $derived.by(() => {
 		if (!fetchedData) return [];
 		const { variables, timestamps } = fetchedData;
 		const now = Date.now();
 
 		return VARIABLES.flatMap((variable) => {
 			const hourly = variables[variable.key];
-			const format = (v: number) => `${v.toFixed(1)} ${hourly.unit}`;
 			const current = leadValues(hourly.byDay[0], timestamps, 0, now);
 			// a regional model answers with NaN outside its area
 			if (!current.some((v) => v != null)) return [];
 
-			// Oldest first: the series drawn last lies on top, and that is the
-			// current forecast.
-			const series: ChartSeries[] = PREVIOUS_DAYS.flatMap((day, i): ChartSeries[] => {
+			const leads = LEAD_DAYS.flatMap((day) => {
 				const values = leadValues(hourly.byDay[day], timestamps, day, now);
 				// a model that runs two days ahead has no forecast from a week before
 				if (!values.some((v) => v != null)) return [];
-				return [{ name: leadName(day), type: 'line', color: leadColor(i), data: values, format }];
-			}).reverse();
-			series.push({
-				name: m.previous_runs_current(),
-				type: 'line',
-				color: CHART_COLORS.average,
-				data: current,
-				width: 3,
-				outline: true,
-				format
+				const difference = meanPastDifference(values, current, timestamps, now);
+				return [{ day, name: leadName(day), color: LEAD_COLORS[day], values, difference }];
 			});
 
-			return [{ ...variable, unit: hourly.unit, series }];
+			return [{ ...variable, unit: hourly.unit, current, leads }];
 		});
 	});
 
+	let charts = $derived(
+		forecasts.map((variable) => {
+			const format = (v: number) => `${v.toFixed(1)} ${variable.unit}`;
+			// Oldest first: the series drawn last lies on top, and that is the
+			// current forecast.
+			const leads = variable.leads.filter((lead) => selectedDays.includes(lead.day)).reverse();
+			const series: ChartSeries[] = [
+				...leads.map((lead): ChartSeries => ({
+					name: lead.name,
+					type: 'line',
+					color: lead.color,
+					data: lead.values,
+					format
+				})),
+				{
+					name: m.previous_runs_current(),
+					type: 'line',
+					color: CHART_COLORS.average,
+					data: variable.current,
+					width: 3,
+					outline: true,
+					format
+				}
+			];
+			return { ...variable, leads, series };
+		})
+	);
+
 	let noData = $derived(fetchedData != null && charts.length === 0);
-	let leadsMissing = $derived(charts.some((chart) => chart.series.length <= PREVIOUS_DAYS.length));
+	let leadsMissing = $derived(charts.some((chart) => chart.leads.length < selectedDays.length));
+
+	let differencePanels = $derived(
+		forecasts.map((variable) => ({
+			key: variable.key,
+			label: variable.label(),
+			unit: variable.unit,
+			bars: LEAD_DAYS.map((day) => ({
+				day,
+				name: leadName(day),
+				value: variable.leads.find((lead) => lead.day === day)?.difference ?? null
+			}))
+		}))
+	);
 
 	// each mounted chart paired with its title, so the export is labelled
 	let liveCharts = $derived(
@@ -221,6 +299,37 @@
 	{@render notice(m.previous_runs_missing())}
 {/if}
 
+<!-- The lead times to draw. The dot is the colour of the line, so the row
+     doubles as a key to the charts and the day grids. -->
+<div
+	class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5"
+	role="group"
+	aria-label={m.previous_runs_days_label()}
+>
+	<span class="text-sm font-semibold">{m.previous_runs_days_label()}</span>
+	<div class="flex gap-1 rounded-lg bg-muted p-1">
+		{#each LEAD_DAYS as day (day)}
+			{@const selected = selectedDays.includes(day)}
+			<button
+				type="button"
+				class="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors {selected
+					? 'bg-background text-foreground shadow-sm'
+					: 'text-muted-foreground hover:bg-background/60 hover:text-foreground'}"
+				aria-pressed={selected}
+				aria-label={leadName(day)}
+				title={leadName(day)}
+				onclick={() => toggleDay(day)}
+			>
+				<span
+					class="size-2 rounded-full {selected ? '' : 'opacity-30'}"
+					style:background-color={LEAD_COLORS[day]}
+				></span>
+				{day}
+			</button>
+		{/each}
+	</div>
+</div>
+
 <!-- `relative` lets the placeholder dissolve over the finished charts (skeletonOut) -->
 <div class="relative">
 	{#if fetchedData}
@@ -246,6 +355,24 @@
 							sharedLegend
 						/>
 					</ChartContainer>
+					<DailyLeadGrid
+						timestamps={fetchedData.timestamps}
+						utcOffsetSeconds={fetchedData.utcOffsetSeconds}
+						timezone={fetchedData.timezone}
+						leads={def.leads}
+						current={{
+							name: m.previous_runs_current(),
+							color: CHART_COLORS.average,
+							values: def.current
+						}}
+						aggregate={def.aggregate}
+						title={def.aggregate === 'max'
+							? m.previous_runs_daily_max()
+							: m.previous_runs_daily_total()}
+						unit={def.unit}
+						higherColor={def.higherColor}
+						lowerColor={def.lowerColor}
+					/>
 				</div>
 			{/each}
 		</div>
@@ -258,6 +385,14 @@
 </div>
 
 {#if charts.length > 0}
+	<section class="mt-6 md:mt-10">
+		<h3 class="text-base font-bold tracking-tight">{m.previous_runs_differences_heading()}</h3>
+		<p class="mt-1 mb-3 max-w-3xl text-sm text-muted-foreground">
+			{m.previous_runs_differences_explainer()}
+		</p>
+		<LeadDifferences panels={differencePanels} />
+	</section>
+
 	<div class="mt-6 md:mt-10">
 		<ChartToolbar charts={liveCharts} fileName="previous-runs" />
 	</div>
