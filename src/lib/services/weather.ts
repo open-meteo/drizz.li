@@ -34,6 +34,7 @@ const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
 const SEASONAL_URL = 'https://seasonal-api.open-meteo.com/v1/seasonal';
 const AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
+const PREVIOUS_RUNS_URL = 'https://previous-runs-api.open-meteo.com/v1/forecast';
 
 export interface SoundingForecastParams extends WeatherLocation {
 	model: string;
@@ -1153,6 +1154,103 @@ export async function fetchWaveCoverage(
 		const waves = responses[i]?.hourly()?.variables(0);
 		return waves != null && getValues(waves).some((value) => Number.isFinite(value));
 	});
+}
+
+// ─── Previous Runs Types ────────────────────────────────────────────────────────
+
+export interface PreviousRunsParams extends WeatherLocation, WeatherUnitParams {
+	hourlyVariables: string[];
+	/** Lead times to fetch next to the current run, in days before each hour (1-7). */
+	previousDays: number[];
+	model?: string;
+	forecast_days?: number;
+	past_days?: number;
+}
+
+export interface PreviousRunsSeries {
+	/** Hourly values per lead time in days; 0 is the current run. */
+	byDay: Record<number, number[]>;
+	unit: string;
+}
+
+export interface PreviousRunsResult {
+	variables: Record<string, PreviousRunsSeries>;
+	timestamps: number[];
+	utcOffsetSeconds: number;
+	timezone: string;
+	daylightBands: DaylightBand[];
+}
+
+// ─── Previous Runs Fetch ────────────────────────────────────────────────────────
+
+/**
+ * Fetches a forecast together with what earlier model runs said for the same
+ * hours, from Open-Meteo's previous runs API. `<variable>_previous_dayN` is the
+ * value predicted N days before the hour it is for. A model whose runs do not
+ * reach that far ahead answers with NaN for the lead time rather than an error.
+ */
+export async function fetchPreviousRuns(params: PreviousRunsParams): Promise<PreviousRunsResult> {
+	const days = [0, ...params.previousDays];
+	const hourly = params.hourlyVariables.flatMap((name) =>
+		days.map((day) => (day === 0 ? name : `${name}_previous_day${day}`))
+	);
+
+	const apiParams: Record<string, string | number | undefined> = {
+		latitude: params.latitude,
+		longitude: params.longitude,
+		hourly: hourly.join(','),
+		daily: 'sunrise,sunset',
+		forecast_days: params.forecast_days ?? 7,
+		past_days: params.past_days ?? 3,
+		temperature_unit: params.temperature_unit ?? 'celsius',
+		wind_speed_unit: params.wind_speed_unit ?? 'kmh',
+		precipitation_unit: params.precipitation_unit ?? 'mm',
+		models: params.model && params.model !== 'best_match' ? params.model : undefined,
+		timezone: params.timezone
+	};
+
+	const cleanParams: Record<string, string> = {};
+	for (const [key, value] of Object.entries(apiParams)) {
+		if (value !== undefined) cleanParams[key] = String(value);
+	}
+
+	const responses = await fetchWeatherApi(PREVIOUS_RUNS_URL, cleanParams);
+
+	const response = responses[0];
+	const utcOffsetSeconds = response.utcOffsetSeconds();
+	const timezone = response.timezone() ?? params.timezone ?? 'UTC';
+
+	const hourlyBlock = response.hourly()!;
+	const timestamps = getTimestamps(hourlyBlock);
+
+	let daylightBands: DaylightBand[] = [];
+	const dailyBlock = response.daily();
+	if (dailyBlock) {
+		const sunrise = getInt64Values(dailyBlock.variables(0)!);
+		const sunset = getInt64Values(dailyBlock.variables(1)!);
+		daylightBands = buildDaylightBands(sunrise, sunset);
+	}
+
+	// Values come back in the requested order: every lead time of one variable,
+	// then the next variable.
+	const variables: Record<string, PreviousRunsSeries> = {};
+	params.hourlyVariables.forEach((name, vi) => {
+		const series: PreviousRunsSeries = { byDay: {}, unit: '' };
+		days.forEach((day, di) => {
+			const variable = hourlyBlock.variables(vi * days.length + di);
+			series.byDay[day] = variable ? getValues(variable) : [];
+			if (variable && !series.unit) series.unit = unitToDisplayString(variable.unit());
+		});
+		variables[name] = series;
+	});
+
+	return {
+		variables,
+		timestamps,
+		utcOffsetSeconds,
+		timezone,
+		daylightBands
+	};
 }
 
 // ─── Historical (Archive) Types ─────────────────────────────────────────────

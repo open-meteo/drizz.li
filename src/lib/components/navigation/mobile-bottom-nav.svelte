@@ -49,6 +49,7 @@
 	let moreActive = $derived(
 		moreOpen ||
 			[
+				'/weather/previous-runs',
 				'/weather/air-quality',
 				'/weather/marine',
 				'/weather/soundings',

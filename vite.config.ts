@@ -168,6 +168,7 @@ export default defineConfig({
 					const shared = [
 						'/weather/week',
 						'/weather/compare',
+						'/weather/previous-runs',
 						'/weather/14-day',
 						'/weather/air-quality',
 						'/weather/marine',
@@ -190,6 +191,7 @@ export default defineConfig({
 					const cityRoutes = [
 						'/weather/week',
 						'/weather/compare',
+						'/weather/previous-runs',
 						'/weather/14-day',
 						'/weather/air-quality',
 						'/weather/marine',

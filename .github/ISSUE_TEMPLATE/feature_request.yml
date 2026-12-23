@@ -21,6 +21,7 @@ body:
       options:
         - Weekly forecast
         - Model comparison
+        - Previous runs
         - Soundings
         - 14-day forecast
         - Air quality
