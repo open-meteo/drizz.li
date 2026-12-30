@@ -62,6 +62,7 @@ const WEATHER_HOSTS = new Set([
 	'seasonal-api.open-meteo.com',
 	'air-quality-api.open-meteo.com',
 	'marine-api.open-meteo.com',
+	'previous-runs-api.open-meteo.com',
 	'geocoding-api.open-meteo.com'
 ]);
 

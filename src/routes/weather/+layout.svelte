@@ -29,6 +29,7 @@
 	const TITLES: [string, () => string][] = [
 		['/weather/week', m.page_week_subtitle],
 		['/weather/compare', m.page_compare_subtitle],
+		['/weather/previous-runs', m.page_previous_runs_subtitle],
 		['/weather/14-day', m.page_14day_subtitle],
 		['/weather/air-quality', m.page_air_quality_subtitle],
 		['/weather/marine', m.page_marine_subtitle],

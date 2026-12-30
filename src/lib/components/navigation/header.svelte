@@ -49,6 +49,8 @@
 			);
 		} else if (currentPath.startsWith('/weather/compare')) {
 			goto(href('/weather/compare/[location]', { location: locationRoute }));
+		} else if (currentPath.startsWith('/weather/previous-runs')) {
+			goto(href('/weather/previous-runs/[location]', { location: locationRoute }));
 		} else if (currentPath.startsWith('/weather/14-day')) {
 			goto(href('/weather/14-day/[location]', { location: locationRoute }));
 		} else if (currentPath.startsWith('/weather/air-quality')) {

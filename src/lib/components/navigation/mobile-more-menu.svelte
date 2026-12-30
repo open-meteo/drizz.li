@@ -1,6 +1,7 @@
 <script lang="ts">
 	import HistoryIcon from '@lucide/svelte/icons/history';
 	import InfoIcon from '@lucide/svelte/icons/info';
+	import LayersIcon from '@lucide/svelte/icons/layers';
 	import MessageSquarePlusIcon from '@lucide/svelte/icons/message-square-plus';
 	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
 
@@ -26,6 +27,12 @@
 	let locationRoute = $derived(buildLocationRoute($storedLocation));
 
 	const links = [
+		{
+			title: m.nav_previous_runs,
+			path: '/weather/previous-runs',
+			href: () => href('/weather/previous-runs/[location]', { location: locationRoute }),
+			icon: LayersIcon
+		},
 		{
 			title: m.nav_seasonal,
 			path: '/weather/seasonal',

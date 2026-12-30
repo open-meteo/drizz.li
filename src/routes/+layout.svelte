@@ -180,6 +180,7 @@
 		'/weather/week',
 		'/weather/14-day',
 		'/weather/compare',
+		'/weather/previous-runs',
 		'/weather/seasonal',
 		'/weather/soundings',
 		'/weather/historical',
@@ -187,6 +188,7 @@
 		'/weather/week/[location]',
 		'/weather/14-day/[location]',
 		'/weather/compare/[location]',
+		'/weather/previous-runs/[location]',
 		'/weather/seasonal/[location]',
 		'/weather/soundings/[location]',
 		'/weather/historical/[location]'
@@ -217,6 +219,7 @@
 		'/weather/week',
 		'/weather/14-day',
 		'/weather/compare',
+		'/weather/previous-runs',
 		'/weather/seasonal',
 		'/weather/soundings',
 		'/weather/historical'

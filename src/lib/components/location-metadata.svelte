@@ -11,7 +11,7 @@
 		view
 	}: {
 		location: GeoLocation;
-		view: 'week' | 'compare' | '14-day' | 'seasonal' | 'historical';
+		view: 'week' | 'compare' | 'previous-runs' | '14-day' | 'seasonal' | 'historical';
 	} = $props();
 
 	let locationName = $derived([location.name, location.country_code].filter(Boolean).join(', '));
@@ -20,6 +20,7 @@
 		{
 			week: m.page_week_subtitle,
 			compare: m.page_compare_subtitle,
+			'previous-runs': m.page_previous_runs_subtitle,
 			'14-day': m.page_14day_subtitle,
 			seasonal: m.page_seasonal_subtitle,
 			historical: m.page_historical_subtitle
@@ -29,6 +30,7 @@
 		{
 			week: m.seo_week_description,
 			compare: m.seo_compare_description,
+			'previous-runs': m.seo_previous_runs_description,
 			'14-day': m.seo_14day_description,
 			seasonal: m.seo_seasonal_description,
 			historical: m.seo_historical_description
